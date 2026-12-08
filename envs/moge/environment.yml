@@ -1,0 +1,30 @@
+# Conda environment for the hiTool estimate_depth worker (MoGe-2).
+# hiTool itself is not listed; `hitool install` adds it (pip install -e <repo>).
+# moge itself is not listed either: its pyproject pulls MoGe-3 extras (flex-gemm, a CUDA
+# extension built from source, pipeline, gradio) that MoGe-2 never imports, and pip cannot
+# skip them per package here. The [[build]] step in hitool-env.toml installs it with
+# --no-deps; everything moge.model.v2 imports is listed below.
+#
+#   conda env create -p $HITOOL_HOME/conda/moge -f envs/moge/environment.yml
+name: hitool-moge
+channels:
+  - conda-forge
+dependencies:
+  - python=3.10
+  - pip
+  - git
+  - pip:
+      - --extra-index-url https://download.pytorch.org/whl/cu124
+      - torch==2.5.1+cu124
+      - torchvision==0.20.1+cu124
+      - numpy==2.2.6
+      - scipy==1.15.3
+      - opencv-python-headless==5.1.0.95
+      - huggingface-hub==0.36.2
+      - click==8.5.1
+      - matplotlib==3.10.9
+      - trimesh==5.2.2
+      - requests
+      - tqdm
+      - pillow
+      - utils3d_moge @ git+https://github.com/EasternJournalist/utils3d-moge.git@62f09d58509485564e24d5d9f6aac9ee9ebc0c37

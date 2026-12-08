@@ -11,13 +11,13 @@ paths. For how to run these see the [README](../README.md#quick-start) and
 
 | Tool | Category | Runs on | In this release |
 |---|---|---|---|
-| [`segment`](#segment) | perception | GPU (SAM3) | family wired; needs its environment and weights |
-| [`segment_points`](#segment_points) | perception | GPU (SAM3) | family wired; needs its environment and weights |
-| [`detect`](#detect) | perception | GPU (Grounding DINO) | family wired; needs its environment and weights |
-| [`detect_grasps`](#detect_grasps) | planning | GPU (AnyGrasp, Contact-GraspNet or GraspGenX) | family wired; needs its environment, license and weights |
-| [`estimate_depth`](#estimate_depth) | perception | GPU (MoGe-2) | family wired; needs its environment and weights |
-| [`point_image`](#point_image) | perception | GPU (MolmoPoint-8B) | family wired; needs its environment and weights |
-| [`predict_placement`](#predict_placement) | planning | GPU (AnyPlace) | family wired; needs its environment and weights |
+| [`segment`](#segment) | perception | GPU (SAM3) | `hitool install sam3` |
+| [`segment_points`](#segment_points) | perception | GPU (SAM3) | `hitool install sam3` |
+| [`detect`](#detect) | perception | GPU (Grounding DINO) | `hitool install detect` |
+| [`detect_grasps`](#detect_grasps) | planning | GPU (AnyGrasp, Contact-GraspNet or GraspGenX) | `hitool install anygrasp` (plus its license), `contact_graspnet` or `graspgenx` |
+| [`estimate_depth`](#estimate_depth) | perception | GPU (MoGe-2) | `hitool install moge` |
+| [`point_image`](#point_image) | perception | GPU (MolmoPoint-8B) | `hitool install molmopoint` |
+| [`predict_placement`](#predict_placement) | planning | GPU (AnyPlace) | `hitool install anyplace` |
 | [`plan_path`](#plan_path) | planning | CPU (numpy) | ready |
 | [`frontiers`](#frontiers) | planning | CPU (numpy) | ready |
 | [`back_project`](#back_project) | geometry | CPU (numpy) | ready |
@@ -25,7 +25,49 @@ paths. For how to run these see the [README](../README.md#quick-start) and
 | [`measure_mask`](#measure_mask) | geometry | CPU (numpy) | ready |
 | [`echo`](#echo) | perception | CPU | ready (test stand-in) |
 
-Designed but not in 0.0.1: collision-aware trajectory planning (cuRobo-style).
+Designed but not in 0.0.2: collision-aware trajectory planning (cuRobo-style).
+
+## Install
+
+The GPU tools each run in their own environment. `hitool install <env>` builds it from the
+manifest `envs/<env>/hitool-env.toml` of the source checkout (install hiTool with
+`pip install -e '.[install]'`):
+
+1. clones the upstream sources the environment needs, at a pinned commit, into
+   `$HITOOL_HOME/src/<name>/`;
+2. downloads the weights, at a pinned revision, into `$HITOOL_HOME/weights/<name>/`
+   (skipped with `--no-weights`; `hitool fetch` does steps 1 and 2 only);
+3. builds the environment: `uv sync --frozen` of `envs/<env>/` into `envs/<env>/.venv`
+   (default, `--env uv`), or a conda prefix `$HITOOL_HOME/conda/<env>/` from
+   `envs/<env>/environment.yml` (`--env conda`) with hiTool installed into it;
+4. runs the environment's build steps, if any;
+5. prints a `tools:` block for `tools.yaml`, with `project:` (uv) or `python:` (conda),
+   `device` and `args` filled in.
+
+`$HITOOL_HOME` defaults to `~/.cache/hitool`; `--home DIR` overrides it for `install`,
+`fetch` and `status`. If `UV_PROJECT_ENVIRONMENT` is set, uv builds the environment there
+instead of `.venv`, and the workers need the same variable. Every step is skipped when it
+is already done, so running `install` again is cheap. `hitool status [env...]` shows, per
+environment, which environments, sources and weights are in place, with each weight's
+license.
+
+`install` prints the license, and a notice when there is one, before downloading each
+source or weight. The notices are summarized under each tool's **Environment** below.
+
+Exit codes: 0 ready; 1 a step failed (the message names the step and the command); 3 the
+automatic steps are done but a manual step (for example accepting a license) is not.
+`status` returns 0 when everything named is ready, 1 otherwise.
+
+Gated weights: request access on the Hugging Face page, then `hf auth login` or set
+`HF_TOKEN`. With `HF_ENDPOINT` set to a mirror, public weights come from the mirror
+without your token and their LFS files are checked against huggingface.co's sha256;
+gated weights are downloaded only from huggingface.co, so unset `HF_ENDPOINT` for them.
+
+`detect_grasps` has one environment per backend: name `anygrasp`, `contact_graspnet` or
+`graspgenx`, or pass `--config tools.yaml` to resolve the tool through its `family:`.
+`anygrasp` needs a license and checkpoint you obtain yourself for each machine, so
+`install anygrasp` exits with code 3 until they are in place (see
+[detect_grasps](#detect_grasps)).
 
 ## segment
 
@@ -39,9 +81,19 @@ in text. Instances come back sorted by score.
 `image_size` (`[width, height]`); `masks` (saved bool array `[count, height, width]`,
 returned as a file path); `annotated` (an annotated PNG, also embedded as an image).
 
-**Environment:** the `sam3` package in its own interpreter (it pins `numpy<2`); point
-`python:` at it. Weights (~3.45 GB) download from the Hugging Face hub on first start
-(gated access to `facebook/sam3`), unless `args.checkpoint` is a local `sam3.pt`.
+**Environment:** `hitool install sam3` (Python 3.12, torch 2.10 with CUDA 12.8, the
+`sam3` package at a pinned commit; it pins `numpy<2`). It downloads `sam3.pt` (about
+3.45 GB) and sets `args.checkpoint` to it. The weights are gated: request access on
+[facebook/sam3](https://huggingface.co/facebook/sam3) and log in (`hf auth login` or
+`HF_TOKEN`) first; they are not downloaded through an `HF_ENDPOINT` mirror. License: Meta's
+SAM License, for the code and the weights. It allows use, modification and redistribution;
+a redistribution must carry a copy of the license, publications must acknowledge SAM3, use
+must follow trade controls, and military or warfare use, nuclear applications, espionage
+and guns or illegal weapons are excluded.
+
+By hand: install the `sam3` package in its own interpreter and point `python:` at it.
+Without `args.checkpoint` the weights download from the Hugging Face hub on first start
+(the same gated access).
 
 ## segment_points
 
@@ -67,8 +119,9 @@ box is the mask's half-open pixel bounds, area in pixels); `count`; `image_size`
 (saved bool array `[count, height, width]`, returned as a file path); `annotated` (the top
 mask, every candidate's box and the points, as a PNG).
 
-**Environment:** the same interpreter and weights as `segment`; point `python:` at it and
-set the same `args.checkpoint` if you use one. The model is built with SAM3's interactive
+**Environment:** the same environment and weights as `segment`: `hitool install sam3`
+prints entries for both tools. By hand, point `python:` at the same interpreter and set
+the same `args.checkpoint` if you use one. The model is built with SAM3's interactive
 (SAM 1 task) head, whose weights are in the same `sam3.pt`.
 
 ## detect
@@ -82,9 +135,13 @@ Open-vocabulary 2D detection with Grounding DINO: find objects named in text, as
 **Outputs:** `detections` (`[{label, score, box: [x0, y0, x1, y1]}]`, score descending);
 `count`; `image_size`; `annotated` (an annotated PNG).
 
-**Environment:** the uv project in [`envs/detect`](../envs/detect) (`uv sync --project
-envs/detect` once). Weights download from the Hugging Face hub on first start unless
-`args.model_id` is a local directory.
+**Environment:** `hitool install detect` (Python 3.11 with conda, 3.10 to 3.12 with uv;
+torch 2.7.1, `transformers` 4.53.2). It downloads `IDEA-Research/grounding-dino-tiny` (about 0.7 GB) and sets
+`args.model_id` to it. License: Apache-2.0.
+
+By hand: `uv sync --project envs/detect` and set `project: envs/detect` (relative to the
+`tools.yaml` directory). Without a local `args.model_id` the weights download from the
+Hugging Face hub on first start.
 
 ## detect_grasps
 
@@ -105,10 +162,37 @@ depth}]` in the camera frame, score descending); `count`; `grasp_array` (saved f
 `[count, 16]` = `[score, tx, ty, tz, r00..r22, width, height, depth]`, returned as a file
 path). Finding no grasp is not an error: `count` is 0.
 
-**Environment:** the AnyGrasp SDK's conda env (torch cu121 + MinkowskiEngine + the `gsnet`
-extension); point `python:` at that interpreter. Needs a GPU, a per-machine AnyGrasp license,
-and `args.checkpoint` set to `checkpoint_detection.tar`. `gsnet.so` and the license directory
-are resolved relative to the worker's working directory.
+**Environment:** `hitool install anygrasp --env conda` (conda only: the CUDA extensions
+are compiled against the CUDA 12.1 toolkit and openblas that conda puts into the
+environment, which uv cannot provide). It clones the
+[AnyGrasp SDK](https://github.com/graspnet/anygrasp_sdk), the authors' MinkowskiEngine fork
+and graspnetAPI at pinned commits, builds a Python 3.10 env with torch 2.4.1 cu121,
+compiles MinkowskiEngine, pointnet2 and graspnetAPI, and copies the SDK's `gsnet` library
+for that Python to `$HITOOL_HOME/weights/anygrasp/gsnet.so`. Compiling needs an NVIDIA GPU
+driver and a gcc/g++ of version 12 or older on the system (for example `gcc-10`); the build
+step says what is missing. It takes a while (MinkowskiEngine alone is tens of minutes).
+
+The AnyGrasp library runs only with a license that the AnyGrasp authors issue for one
+machine, and the detection checkpoint comes with it. Getting them is a manual step that
+`install` cannot do for you; until both are in place `install anygrasp` exits with code 3
+and prints these steps, and `hitool status anygrasp` lists them as not done:
+
+1. print the machine's feature ID with the command `install` shows
+   (`<env python> envs/anygrasp/gsnet_tool.py feature-id $HITOOL_HOME/weights/anygrasp`);
+2. apply with it through the authors' [form](https://forms.gle/XVV3Eip8njTYJEBo6); they
+   reply by email, usually within 5 working days;
+3. unzip the license into `$HITOOL_HOME/weights/anygrasp/license/` (`licenseCfg.json` and
+   the `.lic`, `.public_key` and `.signature` files) and put `checkpoint_detection.tar` in
+   `$HITOOL_HOME/weights/anygrasp/`;
+4. run `hitool install anygrasp --env conda` again: it checks the license with the SDK's
+   own check and exits 0.
+
+The license is tied to the machine and is yours: do not copy it to other machines or
+redistribute it or the checkpoint. The printed `args` are `checkpoint` and `sdk_dir`
+(`$HITOOL_HOME/weights/anygrasp`): gsnet reads its license from `license/` beside the
+`gsnet.so` in `sdk_dir`, so the worker can start from any directory. Without `sdk_dir`,
+`gsnet` is imported from `sys.path` as before (in practice, the worker's working directory
+must hold `gsnet.so` and `license/`).
 
 ### Contact-GraspNet backend
 
@@ -125,11 +209,17 @@ to fingertip (0.0088 m); `width` is the predicted opening.
 object and kept only if their contact point lies on it; this is the intended use. Without
 a mask the model sees the whole scene, and its scores are low and flat (many ties).
 
-**Environment:** its own interpreter with torch and the `contact_graspnet_pytorch`
-checkout (pure PyTorch, no compiled extension); `args.root` points at the checkout, whose
-bundled `checkpoints/contact_graspnet` is used unless `args.checkpoint_dir` is set. Needs a
-GPU (about 2.4 GB). The upstream license allows non-commercial research and evaluation use
-only.
+**Environment:** `hitool install contact_graspnet` (Python 3.10, torch 2.4.1 with CUDA
+12.1). It clones `contact_graspnet_pytorch` at a pinned commit and sets `args.root` to
+the checkout. The trained checkpoint (27 MB) is part of the checkout, in
+`checkpoints/contact_graspnet`, used unless `args.checkpoint_dir` is set; there is no
+separate weight download. Pure PyTorch, no compiled extension. Needs a GPU (about 2.4 GB).
+License: the NVIDIA Source Code License for Contact-GraspNet (`License.pdf` in the
+checkout), for the code and the checkpoint: non-commercial use only, meaning research or
+evaluation, and a redistribution must include the full license and keep its notices.
+
+By hand: an interpreter with torch and the `contact_graspnet_pytorch` checkout; point
+`python:` at it and `args.root` at the checkout.
 
 ### GraspGenX backend
 
@@ -151,13 +241,20 @@ camera looking straight down. Give a mask: GraspGenX grasps one object, so witho
 every point in range counts as that object and there is no scene for the collision check.
 Objects with fewer than 100 valid points return `count: 0`.
 
-**Environment:** its own interpreter with torch and the GraspGenX checkout. `args.root`
-points at the checkout, which is not pip-installed. `args.checkpoint_dir` holds `gen/` and
-`dis/` from HF `adithyamurali/GraspGenXModel` (`release/`). `args.gripper_dir` holds the
-`adithyamurali/gripper_descriptions` dataset; only each gripper's `config.json` and
-`coll_mesh.obj` are read. It uses pure PyTorch, with no compiled extension and nothing
-downloaded at start. It needs a GPU (about 1.8 GB peak). The code is Apache-2.0 and the
-weights are under the NVIDIA Open Model License.
+**Environment:** `hitool install graspgenx` (Python 3.11, torch 2.4.1 with CUDA 12.1). It
+clones GraspGenX at a pinned commit, downloads the checkpoints (about 1.6 GB, HF
+`adithyamurali/GraspGenXModel`, `release/`) and the gripper descriptions (only each
+gripper's `config.json` and `coll_mesh.obj` from the `adithyamurali/gripper_descriptions`
+dataset), and sets `args.root`, `args.checkpoint_dir`, `args.gripper_dir` and
+`args.gripper: franka_panda`. Pure PyTorch, no compiled extension, nothing downloaded at
+start. Needs a GPU (about 1.8 GB peak). License: the code is Apache-2.0; the checkpoints
+are under the NVIDIA Open Model License (read it before commercial or redistributed use);
+the gripper descriptions are MIT, and each gripper's assets carry their own terms, listed
+in `LICENSE_ASSETS`.
+
+By hand: an interpreter with torch and the GraspGenX checkout (not pip-installed).
+`args.root` points at the checkout, `args.checkpoint_dir` at the directory holding `gen/`
+and `dis/`, and `args.gripper_dir` at the gripper descriptions.
 
 ## estimate_depth
 
@@ -184,10 +281,13 @@ size); `K` and `intrinsics` (the intrinsics used, given or estimated) with `K_so
 which gives no per-pixel confidence); `metadata`; `preview` (the colour-mapped depth with
 its range, as a PNG). Frame: camera (origin at the camera, x right, y down, z forward).
 
-**Environment:** its own interpreter with torch and the `moge` package (MoGe-2, MIT); point
-`python:` at it. Weights (~1.3 GB, `Ruicheng/moge-2-vitl-normal`) download from the Hugging
-Face hub on first start unless `args.model_id` is a local `model.pt`. About 3.3 GB of GPU
-memory at 1280x720, about 0.2 s per image on an RTX 4090.
+**Environment:** `hitool install moge` (Python 3.10, torch 2.5.1 with CUDA 12.4, the `moge` package at a
+pinned commit, without its MoGe-3 extras). It downloads `model.pt` (about 1.3 GB,
+`Ruicheng/moge-2-vitl-normal`) and sets `args.model_id` to it. License: MIT (code and
+weights). About 3.3 GB of GPU memory at 1280x720, about 0.2 s per image on an RTX 4090.
+
+By hand: an interpreter with torch and the `moge` package; point `python:` at it. Without
+a local `args.model_id` the weights download from the Hugging Face hub on first start.
 
 ## point_image
 
@@ -208,13 +308,18 @@ for); `max_results` (default 20).
 (0 when nothing matches, which is not an error); `image_size`; `annotated` (the image with the
 points drawn, as a PNG).
 
-**Environment:** its own interpreter with torch >= 2.6 (the model's code needs it; 2.10 is
-tested) and `transformers==4.57.1`; point `python:` at it. Weights (`allenai/MolmoPoint-8B`,
-33 GB) load with `trust_remote_code`; set `args.model_id` to a local copy. About 19 GB of GPU
-memory in bfloat16, so it needs a 24 GB card mostly to itself; 1 to 2.5 s per call on an
-RTX 4090. License: Apache-2.0 (code and weights, per the model card). The card also says the
-model is meant for research and educational use and was trained on datasets restricted to
-academic, non-commercial research; check that before commercial use.
+**Environment:** `hitool install molmopoint` (Python 3.11, torch 2.10 with CUDA 12.8, `transformers`
+4.57.1; the model's code needs torch >= 2.6). It downloads `allenai/MolmoPoint-8B` (about
+35 GB; the model code ships with the weights and loads with `trust_remote_code`) and sets
+`args.model_id` to it. About 19 GB of GPU memory in bfloat16, so it needs a 24 GB card
+mostly to itself; 1 to 2.5 s per call on an RTX 4090. License: Apache-2.0 (code and
+weights, per the model card). The card also says the model is meant for research and
+educational use under Ai2's Responsible Use Guidelines, and was trained on third-party
+datasets restricted to academic, non-commercial research; check those terms before
+commercial use.
+
+By hand: an interpreter with torch >= 2.6 and `transformers==4.57.1`; point `python:` at it
+and `args.model_id` at a local copy of the weights.
 
 ## predict_placement
 
@@ -239,10 +344,19 @@ present only when `grasp` was given and is the gripper pose at that placement); 
 float64 array `[count, 4, 4]`, returned as a file path); `annotated` (when `image` is given:
 each placed object projected onto the image in its own colour). Frame: camera.
 
-**Environment:** its own interpreter with upstream's stack (Python 3.9, torch 1.13.1 cu117,
+**Environment:** `hitool install anyplace` (Python 3.9, torch 1.13.1 with CUDA 11.7,
+torch-scatter and torch-cluster from PyG). It clones [ac-rad/anyplace](https://github.com/ac-rad/anyplace)
+at a pinned commit and puts the checkout on `sys.path`, downloads the checkpoint zip (371 MB)
+from the `yuchiallanzhao/anyplace` HF dataset and unpacks it, and sets `args.source_dir` and
+`args.checkpoint` (the multitask `model.pth`). airobot is installed without its own
+requirements (ROS, gym, pybullet), because AnyPlace only uses its log helpers, and a stub stands
+in for `knn_cuda`, whose wheel is no longer downloadable and which the placement models never
+call.
+
+By hand: its own interpreter with upstream's stack (Python 3.9, torch 1.13.1 cu117,
 torch-scatter, torch-cluster, airobot) and the `anyplace` package from
-[ac-rad/anyplace](https://github.com/ac-rad/anyplace); set `args.source_dir` to its
-`anyplace/` package directory and `args.checkpoint` to the multitask `model.pth` from the
+[ac-rad/anyplace](https://github.com/ac-rad/anyplace); set `args.source_dir` to its `anyplace/`
+package directory and `args.checkpoint` to the multitask `model.pth` from the
 `yuchiallanzhao/anyplace` HF dataset. About 0.4 GB of GPU memory, about 1.4 s per call on an
 RTX 4090. License: the code is MIT. The checkpoint's dataset states no license, so its terms
 are unclear; ask the authors before redistributing it or using it commercially.

@@ -1,0 +1,36 @@
+# Conda environment for the `predict_placement` tool (AnyPlace). Same packages and versions
+# as pyproject.toml. hitool itself is not listed: `hitool install` adds it (pip install -e
+# <repo>). airobot and the knn_cuda stub are installed by the [[build]] steps of
+# hitool-env.toml (pip --no-deps); the anyplace checkout goes on sys.path.
+#
+#   conda env create -p $HITOOL_HOME/conda/anyplace -f envs/anyplace/environment.yml
+name: anyplace
+channels:
+  - defaults
+dependencies:
+  - python=3.9
+  - pip
+  - pip:
+      - --extra-index-url https://download.pytorch.org/whl/cu117
+      - torch==1.13.1+cu117
+      - torch-scatter @ https://data.pyg.org/whl/torch-1.13.0%2Bcu117/torch_scatter-2.1.1%2Bpt113cu117-cp39-cp39-linux_x86_64.whl
+      - torch-cluster @ https://data.pyg.org/whl/torch-1.13.0%2Bcu117/torch_cluster-1.6.1%2Bpt113cu117-cp39-cp39-linux_x86_64.whl
+      - numpy==1.22.4
+      - scipy==1.13.1
+      - matplotlib==3.8.4
+      - trimesh==4.12.2
+      - meshcat==0.3.2
+      - yacs==0.1.8
+      - healpy==1.17.3
+      - mesh-to-sdf==0.0.15
+      - pyrender==0.1.45
+      - scikit-image==0.22.0
+      - scikit-learn==1.6.1
+      - einops==0.8.2
+      - easydict==1.15
+      - rtree==1.4.1
+      - networkx==3.2.1
+      - colorlog==6.9.0
+      - pillow==11.2.1
+      - pyyaml
+      - msgpack

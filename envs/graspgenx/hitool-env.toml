@@ -1,0 +1,45 @@
+name = "graspgenx"
+tools = ["detect_grasps"]
+families = ["graspgenx"]
+python = "3.11"
+gpu = true
+
+# Importing graspgenx would git-clone checkpoints and grippers into <root>/ext/ unless
+# GRASPGENX_CHECKPOINT_DIR / GRASPGENX_GRIPPER_CFG_DIR point at existing directories. The
+# family sets both from [args], so the weights below must be present before load.
+[[sources]]
+name = "GraspGenX"
+url = "https://github.com/NVlabs/GraspGenX.git"
+commit = "16349a5c5d5cea1da6c3b0541d60c8312f0b0db6"
+install = "none"          # the family adds args.root to sys.path
+
+[[weights]]
+name = "GraspGenXModel"
+repo_id = "adithyamurali/GraspGenXModel"
+repo_type = "model"
+revision = "7c834043c11a11417e31d6d5ea9355801e40a2c1"
+allow_patterns = ["release/*", "README.md"]
+gated = false
+license = "NVIDIA Open Model License"
+notice = "The GraspGenX checkpoints (generator and discriminator, about 1.6 GB) are released under the NVIDIA Open Model License. Read it before commercial or redistributed use."
+
+[[weights]]
+name = "gripper_descriptions"
+repo_id = "adithyamurali/gripper_descriptions"
+repo_type = "dataset"
+revision = "19a03c00d19aeaf052d0f6801f0041982d676e8a"
+allow_patterns = [
+  "gripper_descriptions/__init__.py",
+  "gripper_descriptions/assets/x_grippers/*/config.json",
+  "gripper_descriptions/assets/x_grippers/*/coll_mesh.obj",
+  "LICENSE_ASSETS",
+]
+gated = false
+license = "MIT (code); per-gripper asset licenses in LICENSE_ASSETS"
+notice = "Gripper descriptions are MIT; each gripper's assets carry their own terms, see LICENSE_ASSETS. Only config.json and coll_mesh.obj are downloaded."
+
+[args]
+root = "{src:GraspGenX}"
+checkpoint_dir = "{weights:GraspGenXModel}/release"
+gripper_dir = "{weights:gripper_descriptions}"
+gripper = "franka_panda"

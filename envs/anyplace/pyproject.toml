@@ -1,0 +1,79 @@
+# Environment for the `predict_placement` tool (AnyPlace, ac-rad/anyplace).
+# Upstream's stack: python 3.9, torch 1.13.1 cu117, torch-scatter / torch-cluster wheels from
+# PyG. Only the packages the inference path imports are listed (no wandb, jupyter, pybullet,
+# open3d); the versions are those of the hand-built env that was tested.
+#
+# airobot: anyplace only uses its log helpers. Its own requirements (ROS, gym, pybullet,
+# sphinx, pytest, opencv) are dropped with never-true overrides below, which is what
+# `pip install --no-deps` does in the conda env. knn_cuda: a local import-only stub (the
+# real KNN_CUDA wheel is gone). The anyplace checkout is not a dependency: the manifest puts
+# it on sys.path (`install = "path"`). airobot and the stub are in the lock rather than
+# installed by a build step because `uv sync` removes packages that are not in the lock.
+#
+#   uv sync --frozen --project envs/anyplace
+[project]
+name = "hitool-env-anyplace"
+version = "0.0.1"
+description = "Python environment for the hiTool predict_placement worker (AnyPlace)."
+requires-python = "==3.9.*"
+dependencies = [
+    "hitool",
+    "torch==1.13.1",
+    "torch-scatter==2.1.1",
+    "torch-cluster==1.6.1",
+    "airobot @ git+https://github.com/Improbable-AI/airobot.git@7ae04feb07d554835bf6d917063def26c8b7e1d1",
+    "knn-cuda",
+    "numpy==1.22.4",
+    "scipy==1.13.1",
+    "matplotlib==3.8.4",
+    "trimesh==4.12.2",
+    "meshcat==0.3.2",
+    "yacs==0.1.8",
+    "healpy==1.17.3",
+    "mesh-to-sdf==0.0.15",
+    "pyrender==0.1.45",
+    "scikit-image==0.22.0",
+    "scikit-learn==1.6.1",
+    "einops==0.8.2",
+    "easydict==1.15",
+    "rtree==1.4.1",
+    "networkx==3.2.1",
+    "colorlog==6.9.0",
+    "pillow==11.2.1",
+    "pyyaml",
+    "msgpack",
+]
+
+[tool.uv]
+package = false
+# the cu117 torch and PyG wheels are Linux x86_64 only
+environments = ["sys_platform == 'linux' and platform_machine == 'x86_64'"]
+# airobot's requirements that anyplace's inference path never imports
+override-dependencies = [
+    "pybullet; sys_platform == 'never'",
+    "gym; sys_platform == 'never'",
+    "rospkg; sys_platform == 'never'",
+    "pyassimp; sys_platform == 'never'",
+    "absl-py; sys_platform == 'never'",
+    "opencv-python; sys_platform == 'never'",
+    "pytest; sys_platform == 'never'",
+    "pytest-cov; sys_platform == 'never'",
+    "pytest-html; sys_platform == 'never'",
+    "pytest-lazy-fixture; sys_platform == 'never'",
+    "sphinx; sys_platform == 'never'",
+    "sphinx-rtd-theme; sys_platform == 'never'",
+    "sphinxcontrib-napoleon; sys_platform == 'never'",
+    "recommonmark; sys_platform == 'never'",
+]
+
+[tool.uv.sources]
+hitool = { path = "../..", editable = true }
+torch = { index = "pytorch-cu117" }
+torch-scatter = { url = "https://data.pyg.org/whl/torch-1.13.0%2Bcu117/torch_scatter-2.1.1%2Bpt113cu117-cp39-cp39-linux_x86_64.whl" }
+torch-cluster = { url = "https://data.pyg.org/whl/torch-1.13.0%2Bcu117/torch_cluster-1.6.1%2Bpt113cu117-cp39-cp39-linux_x86_64.whl" }
+knn-cuda = { path = "knn_cuda_stub" }
+
+[[tool.uv.index]]
+name = "pytorch-cu117"
+url = "https://download.pytorch.org/whl/cu117"
+explicit = true

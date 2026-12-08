@@ -77,3 +77,4 @@ cache/
 .claude/*
 !.claude/rules/
 !.claude/agents/
+envs/*/condaenv.*.requirements.txt

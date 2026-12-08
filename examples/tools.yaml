@@ -14,10 +14,16 @@ tools:
   # Use `python:` for an existing interpreter, or `project:` for a uv project directory
   # (started with `uv run --frozen --project <dir>`).
   #
-  # Open-vocabulary instance segmentation from a text prompt (SAM3). Needs the sam3 package
-  # in its own interpreter (sam3 pins numpy<2); point `python:` at that environment. The
-  # weights (~3.45 GB) are downloaded from the Hugging Face hub on first start (needs gated
-  # access to facebook/sam3) unless args.checkpoint is a local sam3.pt.
+  # `hitool install <env>` builds an environment from envs/<env>/, downloads its sources and
+  # weights, and prints the tool entries with `project:` (or `python:` with --env conda) and
+  # every path in `args` filled in; paste them here. With `--config examples/tools.yaml` the
+  # `project:` path is relative to this file. The entries below show the fields for setting
+  # an environment up by hand instead (see docs/tools.md).
+  #
+  # Open-vocabulary instance segmentation from a text prompt (SAM3). `hitool install sam3`
+  # (gated weights: request access to facebook/sam3 and log in first). By hand: the sam3
+  # package in its own interpreter (it pins numpy<2); without args.checkpoint the weights
+  # (~3.45 GB) are downloaded from the Hugging Face hub on first start.
   # - name: segment
   #   family: sam3
   #   python: /path/to/sam3-env/bin/python
@@ -26,8 +32,9 @@ tools:
   #   max_concurrency: 1
   #   args: {checkpoint: /path/to/sam3.pt}   # optional; omit to download from the HF hub
   #
-  # Segment one object from pixel points on it (SAM3 point prompts). Same interpreter,
-  # weights and checkpoint as segment; the model also loads SAM3's interactive head.
+  # Segment one object from pixel points on it (SAM3 point prompts). Same environment,
+  # weights and checkpoint as segment (`hitool install sam3` prints both entries); the model
+  # also loads SAM3's interactive head.
   # - name: segment_points
   #   family: sam3_points
   #   python: /path/to/sam3-env/bin/python
@@ -36,9 +43,9 @@ tools:
   #   max_concurrency: 1
   #   args: {checkpoint: /path/to/sam3.pt}   # optional; omit to download from the HF hub
   #
-  # Open-vocabulary 2D detection (Grounding DINO via HF transformers). Its environment is
-  # the uv project in envs/detect (`uv sync --project envs/detect` once); the weights are
-  # downloaded from the Hugging Face hub on first start unless model_id is a local directory.
+  # Open-vocabulary 2D detection (Grounding DINO via HF transformers). `hitool install
+  # detect`. By hand: `uv sync --project envs/detect` once; the weights are downloaded from
+  # the Hugging Face hub on first start unless model_id is a local directory.
   # - name: detect
   #   family: detect
   #   project: ../envs/detect    # relative to this file
@@ -46,21 +53,24 @@ tools:
   #   gpu_memory_mb: 3000
   #   args: {model_id: IDEA-Research/grounding-dino-tiny}
   #
-  # 6-DoF grasp pose candidates from a depth image (AnyGrasp). Runs in the AnyGrasp SDK's
-  # conda env (torch cu121 + MinkowskiEngine + the gsnet extension), so point `python:` at
-  # that interpreter. gsnet.so and the license/ directory are found relative to the worker's
-  # working directory, so start it from a directory holding both. checkpoint is
-  # checkpoint_detection.tar (required). Needs a GPU.
+  # 6-DoF grasp pose candidates from a depth image (AnyGrasp). `hitool install anygrasp
+  # --env conda` (conda only) builds the env and prints this block. The license and
+  # checkpoint come from the AnyGrasp authors for each machine (a manual step; install exits
+  # with code 3 and says how until they are in place). sdk_dir holds gsnet.so with license/
+  # beside it, and usually checkpoint_detection.tar. Needs a GPU.
   # - name: detect_grasps
   #   family: anygrasp
-  #   python: /path/to/anygrasp-env/bin/python
+  #   python: /path/to/hitool-home/conda/anygrasp/bin/python
   #   device: auto
   #   gpu_memory_mb: 6000
-  #   args: {checkpoint: ../weights/anygrasp/checkpoint_detection.tar}   # relative to this file
+  #   args:
+  #     checkpoint: /path/to/hitool-home/weights/anygrasp/checkpoint_detection.tar
+  #     sdk_dir: /path/to/hitool-home/weights/anygrasp
   #
   # Pixel points for a thing named in text, optionally given a reference image (MolmoPoint-8B
-  # via HF transformers 4.57.1, torch >= 2.6). Needs ~18 GB of GPU memory in bfloat16.
-  # model_id is a local snapshot directory (local_files_only is the default).
+  # via HF transformers 4.57.1, torch >= 2.6). Needs ~19 GB of GPU memory in bfloat16.
+  # `hitool install molmopoint` (~35 GB of weights). By hand: model_id is a local snapshot
+  # directory (local_files_only is the default).
   # - name: point_image
   #   family: molmopoint
   #   python: /path/to/molmopoint-env/bin/python
@@ -69,8 +79,9 @@ tools:
   #   args: {model_id: /path/to/MolmoPoint-8B}
   #
   # Candidate 6-DoF placement poses for an object (AnyPlace multitask model, torch 1.13 cu117).
-  # source_dir is the anyplace/ package directory of an ac-rad/anyplace checkout (configs);
-  # checkpoint is the multitask model.pth from the yuchiallanzhao/anyplace HF dataset.
+  # `hitool install anyplace`. By hand: source_dir is the anyplace/ package directory of an
+  # ac-rad/anyplace checkout (configs); checkpoint is the multitask model.pth from the
+  # yuchiallanzhao/anyplace HF dataset.
   # - name: predict_placement
   #   family: anyplace
   #   python: /path/to/anyplace-env/bin/python
@@ -81,9 +92,10 @@ tools:
   #     checkpoint: /path/to/anyplace_ckpts/anyplace_multitask/model.pth
   #
   # The same detect_grasps contract with Contact-GraspNet (PyTorch port, Franka Panda gripper)
-  # instead of AnyGrasp: use one or the other under the name detect_grasps. Runs in its own
-  # env with torch; root is the contact_graspnet_pytorch checkout, whose bundled checkpoint
-  # is used. Non-commercial research/evaluation license. Needs a GPU.
+  # instead of AnyGrasp: use one or the other under the name detect_grasps.
+  # `hitool install contact_graspnet`. By hand: its own env with torch; root is the
+  # contact_graspnet_pytorch checkout, whose bundled checkpoint is used. Non-commercial
+  # research/evaluation license. Needs a GPU.
   # - name: detect_grasps
   #   family: contact_graspnet
   #   python: /path/to/contact_graspnet-env/bin/python
@@ -93,9 +105,10 @@ tools:
   #
   # The same detect_grasps contract with GraspGenX (NVlabs, cross-embodiment): one model for
   # 26 grippers, picked with args.gripper. Needs an object mask for good results and a world-up
-  # direction (args.up, or the per-call `up` input). Runs in its own env with torch + the
-  # GraspGenX checkout (args.root, not pip-installed); checkpoint_dir holds gen/ and dis/
-  # (HF adithyamurali/GraspGenXModel, release/), gripper_dir the gripper_descriptions dataset.
+  # direction (args.up, or the per-call `up` input). `hitool install graspgenx`. By hand: its
+  # own env with torch + the GraspGenX checkout (args.root, not pip-installed);
+  # checkpoint_dir holds gen/ and dis/ (HF adithyamurali/GraspGenXModel, release/),
+  # gripper_dir the gripper_descriptions dataset.
   # Code Apache-2.0, weights NVIDIA Open Model License. Needs a GPU.
   # - name: detect_grasps
   #   family: graspgenx
@@ -109,9 +122,10 @@ tools:
   #     gripper: franka_panda
   #     up: [0, -1, 0]         # world-up in the camera frame; [0, 0, -1] for a top-down camera
   #
-  # Monocular metric depth from one RGB image (MoGe-2, MIT). Runs in its own conda env with
-  # torch + the moge package; the weights (~1.3 GB, Ruicheng/moge-2-vitl-normal) are
-  # downloaded from the Hugging Face hub on first start unless model_id is a local model.pt.
+  # Monocular metric depth from one RGB image (MoGe-2, MIT). `hitool install moge`. By hand:
+  # its own env with torch + the moge package; the weights (~1.3 GB,
+  # Ruicheng/moge-2-vitl-normal) are downloaded from the Hugging Face hub on first start
+  # unless model_id is a local model.pt.
   # - name: estimate_depth
   #   family: moge
   #   python: /path/to/moge-env/bin/python

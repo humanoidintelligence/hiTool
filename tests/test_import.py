@@ -2,4 +2,4 @@ import hitool
 
 
 def test_version():
-    assert hitool.__version__ == "0.0.1"
+    assert hitool.__version__ == "0.0.2"

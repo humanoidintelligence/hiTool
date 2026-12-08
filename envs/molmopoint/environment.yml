@@ -1,0 +1,20 @@
+# Conda environment for the `point_image` tool (MolmoPoint-8B). Same versions as uv.lock.
+# hiTool itself is not listed; the installer adds it with `pip install -e`.
+#
+#   conda env create -p $HITOOL_HOME/conda/molmopoint -f envs/molmopoint/environment.yml
+name: hitool-molmopoint
+channels:
+  - conda-forge
+dependencies:
+  - python=3.11
+  - pip
+  - pip:
+      - --extra-index-url https://download.pytorch.org/whl/cu128
+      - torch==2.10.0+cu128
+      - torchvision==0.25.0+cu128
+      - transformers==4.57.1
+      - accelerate==1.10.1
+      - einops==0.8.2
+      - requests==2.34.2
+      - pillow==13.0.0
+      - numpy==2.4.6

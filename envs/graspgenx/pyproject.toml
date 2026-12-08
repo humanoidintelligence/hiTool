@@ -1,0 +1,38 @@
+# Environment for the `detect_grasps` tool, GraspGenX backend (NVlabs/GraspGenX).
+# Pure PyTorch, no compiled extension. The GraspGenX checkout is not installed here: the
+# family puts `args.root` on sys.path. The versions match the GraspGenX pins and the
+# hand-built env that was tested (python 3.11, torch 2.4.1+cu121, numpy 1.26.4).
+#
+#   uv sync --frozen --project envs/graspgenx
+[project]
+name = "hitool-env-graspgenx"
+version = "0.0.1"
+description = "Python environment for the hiTool detect_grasps worker (GraspGenX backend)."
+requires-python = ">=3.11,<3.12"
+dependencies = [
+    "hitool",
+    "torch==2.4.1",
+    "numpy==1.26.4",
+    "scipy",
+    "trimesh==4.5.3",
+    # diffusers 0.43 needs torch>=2.6 and silently disables torch below that
+    "diffusers==0.38.0",
+    "omegaconf",
+    "pillow>=13.0.0",
+    "filelock>=4.2.1",
+    "addict",
+    "tqdm",
+    "pyyaml",
+]
+
+[tool.uv]
+package = false
+
+[tool.uv.sources]
+hitool = { path = "../..", editable = true }
+torch = { index = "pytorch-cu121" }
+
+[[tool.uv.index]]
+name = "pytorch-cu121"
+url = "https://download.pytorch.org/whl/cu121"
+explicit = true

@@ -1,0 +1,11 @@
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "knn_cuda"
+version = "0.0.0+stub"
+description = "Import-only stand-in for KNN_CUDA, so that anyplace's module-level import works."
+
+[tool.setuptools]
+packages = ["knn_cuda"]

@@ -5,6 +5,60 @@ User-facing changes in each hiTool release, newest first. The format follows
 release may change the API incompatibly; such changes are listed under
 "Removed" or "Changed" and marked **breaking**.
 
+## [0.0.2] - 2026-12-09
+
+Automatic installation of the model environments.
+
+### Added
+
+- **`hitool install / fetch / status`.** `hitool install <env|tool>...` (or `--all`)
+  clones the upstream sources at pinned commits, downloads the weights at pinned
+  revisions, builds the environment and runs its build steps, then prints a `tools:`
+  block for `tools.yaml` with `project:` (uv) or `python:` (conda), `device` and `args`
+  filled in. `--env uv` (default) runs `uv sync --frozen` into `envs/<env>/.venv`;
+  `--env conda` builds a prefix from `envs/<env>/environment.yml` and installs hiTool into
+  it. `--no-weights` skips the downloads, `--config tools.yaml` resolves tool names through
+  their `family:` and makes `project:` relative to that file. `hitool fetch` only downloads
+  the sources and weights; `hitool status` shows what is in place per environment, with
+  each weight's license. Every step is skipped when already done. Runs from a source
+  checkout (`pip install -e`) and needs uv or conda, and git.
+- **The `install` extra** (`pip install -e '.[install]'`): `huggingface_hub`, plus `tomli`
+  on Python < 3.11.
+- **Environment manifests in `envs/<env>/`** for `detect`, `sam3` (`segment`,
+  `segment_points`), `moge` (`estimate_depth`), `molmopoint` (`point_image`),
+  `contact_graspnet` and `graspgenx` (`detect_grasps` backends) and `anyplace`
+  (`predict_placement`): a `hitool-env.toml` (sources, weights, build steps, tool `args`),
+  a locked uv project and a conda `environment.yml`. All seven install with uv and with
+  conda.
+- **`anygrasp` (AnyGrasp backend of `detect_grasps`), conda only.** `install` builds the
+  env and compiles MinkowskiEngine, pointnet2 and graspnetAPI against the CUDA 12.1 toolkit
+  it puts into the env. The AnyGrasp license and checkpoint are a manual step on each
+  machine (apply to the authors with the machine's feature ID); `install` exits with code 3
+  and prints the steps until they are in place. A manifest can now limit its environment
+  kinds (`envs = ["conda"]`); `--env uv` for such an environment fails before anything is
+  downloaded.
+- **`sdk_dir` arg of the `anygrasp` family.** The directory with `gsnet.so` and its
+  `license/`; with it the worker no longer has to start from that directory.
+- **`HITOOL_HOME`.** Sources, weights and conda prefixes go under `$HITOOL_HOME`
+  (default `~/.cache/hitool`); `--home DIR` overrides it.
+- **Licenses and gated weights.** `install` prints the license and notice of every source
+  and weight before downloading it. Gated weights (`facebook/sam3`) need access on Hugging
+  Face and `hf auth login` or `HF_TOKEN`. With `HF_ENDPOINT` set to a mirror, public
+  weights come from the mirror without your token and their LFS files are checked against
+  huggingface.co's sha256; gated weights come only from huggingface.co.
+- **Exit codes.** `install`: 0 ready, 1 a step failed (the message names the step and the
+  command), 3 the automatic steps are done but a manual step is not. `status`: 0 when
+  everything named is ready, 1 otherwise.
+
+### Known limitations
+
+- AnyGrasp needs a license issued per machine by its authors; `hitool install anygrasp`
+  cannot obtain it and exits with code 3 until it and the checkpoint are in place. Its
+  environment builds with conda only.
+- `hitool install` needs a source checkout: the `envs/` directory is not part of the
+  installed package.
+- The CUDA torch wheels in the environments are Linux x86_64 only.
+
 ## [0.0.1] - 2026-12-08
 
 First public release: the framework, the MCP gateway, and the first perception, planning
@@ -71,4 +125,5 @@ and geometry tools.
 - Resources are kept in memory, so their URIs stop working when the gateway restarts.
 - Check each tool's license in [Tools](docs/tools.md) before any commercial use.
 
+[0.0.2]: https://github.com/humanoidintelligence/hiTool/releases/tag/v0.0.2
 [0.0.1]: https://github.com/humanoidintelligence/hiTool/releases/tag/v0.0.1

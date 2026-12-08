@@ -1,0 +1,34 @@
+# Environment for the `point_image` tool (MolmoPoint-8B through HF transformers,
+# trust_remote_code). The model's remote code needs torch >= 2.6 and imports torchvision,
+# einops and requests; transformers is pinned to the version the family was tested with.
+#
+#   uv sync --frozen --project envs/molmopoint
+[project]
+name = "hitool-env-molmopoint"
+version = "0.0.1"
+description = "Python environment for the hiTool point_image worker (MolmoPoint-8B)."
+requires-python = "==3.11.*"
+dependencies = [
+    "hitool",
+    "torch==2.10.0",
+    "torchvision==0.25.0",
+    "transformers==4.57.1",
+    "accelerate==1.10.1",
+    "einops",
+    "requests",
+    "pillow",
+    "numpy",
+]
+
+[tool.uv]
+package = false
+
+[[tool.uv.index]]
+name = "pytorch-cu128"
+url = "https://download.pytorch.org/whl/cu128"
+explicit = true
+
+[tool.uv.sources]
+hitool = { path = "../..", editable = true }
+torch = { index = "pytorch-cu128" }
+torchvision = { index = "pytorch-cu128" }

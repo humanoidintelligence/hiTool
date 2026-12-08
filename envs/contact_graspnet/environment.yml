@@ -1,0 +1,21 @@
+# Conda environment for the `detect_grasps` tool, Contact-GraspNet backend.
+# hitool itself is not listed: `hitool install` adds it (pip install -e <repo>).
+#
+#   conda env create -p $HITOOL_HOME/conda/contact_graspnet -f envs/contact_graspnet/environment.yml
+name: contact_graspnet
+channels:
+  - defaults
+dependencies:
+  - python=3.10
+  - pip
+  - pip:
+      - --extra-index-url https://download.pytorch.org/whl/cu121
+      - torch==2.4.1+cu121
+      - numpy==1.26.4
+      - scipy==1.15.3
+      - trimesh==5.2.2
+      - opencv-python-headless==4.11.0.86
+      - pyrender==0.1.45
+      - pyyaml
+      - tqdm
+      - pillow

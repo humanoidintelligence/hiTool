@@ -21,7 +21,7 @@
 <!-- MCP clients -->
 <rect x="380" y="28" width="320" height="66" rx="6" fill="#FBEBD0" stroke="#d79a3e" stroke-width="1.6"/>
 <text x="540" y="54" text-anchor="middle" class="b">MCP clients</text>
-<text x="540" y="76" text-anchor="middle" class="s">hiAgent · hiOS · Claude Code · any MCP client</text>
+<text x="540" y="76" text-anchor="middle" class="s">hiAgent · Claude Code · any MCP client</text>
 
 <!-- Execution, outside hiTool -->
 <rect x="908" y="28" width="268" height="66" rx="6" fill="#ffffff" stroke="#b9c6ca" stroke-width="1.6"/>

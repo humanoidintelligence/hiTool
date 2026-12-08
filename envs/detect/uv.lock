@@ -164,6 +164,7 @@ dependencies = [
 
 [package.metadata]
 requires-dist = [
+    { name = "huggingface-hub", marker = "extra == 'install'", specifier = ">=0.23" },
     { name = "mcp", marker = "extra == 'dev'", specifier = ">=2.3" },
     { name = "mcp", marker = "extra == 'gateway'", specifier = ">=2.3" },
     { name = "msgpack" },
@@ -172,10 +173,11 @@ requires-dist = [
     { name = "pytest", marker = "extra == 'dev'", specifier = ">=7.0" },
     { name = "pyyaml" },
     { name = "ruff", marker = "extra == 'dev'", specifier = ">=0.4" },
+    { name = "tomli", marker = "python_full_version < '3.11' and extra == 'install'", specifier = ">=1.1" },
     { name = "uvicorn", marker = "extra == 'dev'" },
     { name = "uvicorn", marker = "extra == 'gateway'" },
 ]
-provides-extras = ["gateway", "dev"]
+provides-extras = ["gateway", "install", "dev"]
 
 [[package]]
 name = "hitool-env-detect"

@@ -1,0 +1,35 @@
+# Environment for the `detect_grasps` tool, Contact-GraspNet backend (family
+# `contact_graspnet`, the PyTorch port elchun/contact_graspnet_pytorch). The port is pure
+# PyTorch and is not installed as a package: the family puts `args.root` (the checkout) on
+# sys.path. Its imports pull in scipy, trimesh, opencv, pyrender and pyyaml.
+#
+#   uv sync --frozen --project envs/contact_graspnet
+[project]
+name = "hitool-env-contact-graspnet"
+version = "0.0.1"
+description = "Python environment for the hiTool detect_grasps worker (Contact-GraspNet)."
+requires-python = "==3.10.*"
+dependencies = [
+    "hitool",
+    "torch==2.4.1",
+    "numpy==1.26.4",
+    "scipy==1.15.3",
+    "trimesh==5.2.2",
+    "opencv-python-headless==4.11.0.86",
+    "pyrender==0.1.45",
+    "pyyaml",
+    "tqdm",
+    "pillow",
+]
+
+[tool.uv]
+package = false
+
+[[tool.uv.index]]
+name = "pytorch-cu121"
+url = "https://download.pytorch.org/whl/cu121"
+explicit = true
+
+[tool.uv.sources]
+hitool = { path = "../..", editable = true }
+torch = { index = "pytorch-cu121" }

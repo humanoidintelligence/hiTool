@@ -1,0 +1,14 @@
+# Conda recipe of the detect environment; same pins as pyproject.toml.
+# `hitool install detect --env conda` creates it under $HITOOL_HOME/conda/detect and then
+# pip-installs hiTool itself into it.
+name: hitool-detect
+channels:
+  - conda-forge
+dependencies:
+  - python=3.11
+  - pip
+  - pip:
+      - torch==2.7.1
+      - transformers==4.53.2
+      - pillow
+      - numpy

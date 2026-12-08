@@ -4,6 +4,50 @@
 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)。0.1.0 之前任何版本都可能有
 不兼容的接口改动，这类改动列在"移除"或"变更"下，并标 **不兼容**。
 
+## [0.0.2] - 2026-12-09
+
+模型环境的自动安装。
+
+### 新增
+
+- **`hitool install / fetch / status`。** `hitool install <环境|工具>...`（或 `--all`）按固定
+  commit 克隆上游源码，按固定 revision 下载权重，建好环境并运行它的构建步骤，最后打印一段给
+  `tools.yaml` 用的 `tools:`，`project:`（uv）或 `python:`（conda）、`device` 和 `args` 都已
+  填好。`--env uv`（默认）把环境 `uv sync --frozen` 到 `envs/<env>/.venv`；`--env conda` 用
+  `envs/<env>/environment.yml` 建 conda 前缀并把 hiTool 装进去。`--no-weights` 跳过下载，
+  `--config tools.yaml` 按工具的 `family:` 解析工具名，并让 `project:` 相对该文件。
+  `hitool fetch` 只下载源码和权重；`hitool status` 按环境列出已就位的内容和每份权重的 license。
+  已做完的步骤都会跳过。要在源码仓库里运行（`pip install -e`），需要 uv 或 conda，以及 git。
+- **`install` 这个 extra**（`pip install -e '.[install]'`）：`huggingface_hub`，Python < 3.11
+  时另加 `tomli`。
+- **`envs/<env>/` 下的环境清单**，覆盖 `detect`、`sam3`（`segment`、`segment_points`）、
+  `moge`（`estimate_depth`）、`molmopoint`（`point_image`）、`contact_graspnet` 和 `graspgenx`
+  （`detect_grasps` 的后端）以及 `anyplace`（`predict_placement`）：一个 `hitool-env.toml`
+  （源码、权重、构建步骤、工具的 `args`）、一个锁定版本的 uv 项目和一个 conda
+  `environment.yml`。七个环境用 uv 和 conda 都能装。
+- **`anygrasp`（`detect_grasps` 的 AnyGrasp 后端），只支持 conda。** `install` 建好环境，用它装进
+  环境的 CUDA 12.1 toolkit 编译 MinkowskiEngine、pointnet2 和 graspnetAPI。AnyGrasp 的 license 和
+  checkpoint 要在每台机器上手动办（用本机 feature ID 向作者申请）；它们就位之前 `install` 以
+  退出码 3 结束并打印步骤。清单现在可以限定环境类型（`envs = ["conda"]`）；对这样的环境用
+  `--env uv` 会在下载任何东西之前报错。
+- **`anygrasp` family 的 `sdk_dir` 参数。** 放 `gsnet.so` 和它的 `license/` 的目录；有了它，worker
+  不必再从这个目录启动。
+- **`HITOOL_HOME`。** 源码、权重和 conda 前缀放在 `$HITOOL_HOME` 下（默认 `~/.cache/hitool`）；
+  `--home DIR` 覆盖它。
+- **License 和受限权重。** `install` 在下载每份源码和权重前打印它的 license 和说明。受限权重
+  （`facebook/sam3`）要先在 Hugging Face 上获得访问权限，再 `hf auth login` 或设 `HF_TOKEN`。
+  `HF_ENDPOINT` 设成镜像时，公开权重从镜像下载，不带你的 token，其 LFS 文件按 huggingface.co
+  给的 sha256 校验；受限权重只从 huggingface.co 下载。
+- **退出码。** `install`：0 就绪，1 某一步失败（消息里写明是哪一步和哪条命令），3 自动步骤都
+  做完了但还有手动步骤没做。`status`：所列内容全部就绪时为 0，否则为 1。
+
+### 已知限制
+
+- AnyGrasp 需要作者按机器签发的 license；`hitool install anygrasp` 拿不到它，license 和
+  checkpoint 就位之前以退出码 3 结束。它的环境只能用 conda 建。
+- `hitool install` 需要源码仓库：`envs/` 目录不在安装好的包里。
+- 环境里带 CUDA 的 torch wheel 只有 Linux x86_64 版。
+
 ## [0.0.1] - 2026-12-08
 
 首个公开版本：框架、MCP gateway，以及第一批感知、规划和几何工具。
@@ -57,4 +101,5 @@
 - 资源登记在内存里，gateway 重启后 URI 失效。
 - 商用前先在[工具](docs/tools.zh-CN.md)里查各工具的 license。
 
+[0.0.2]: https://github.com/humanoidintelligence/hiTool/releases/tag/v0.0.2
 [0.0.1]: https://github.com/humanoidintelligence/hiTool/releases/tag/v0.0.1

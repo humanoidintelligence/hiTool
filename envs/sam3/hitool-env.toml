@@ -1,0 +1,27 @@
+# Install manifest for the SAM3 environment (tools segment and segment_points).
+# See docs for `hitool install`. The sam3 package itself is a pinned git dependency in
+# pyproject.toml / environment.yml, so no separate source checkout is needed.
+name = "sam3"
+tools = ["segment", "segment_points"]
+families = ["sam3", "sam3_points"]
+python = "3.12"
+gpu = true
+
+[[weights]]
+name = "sam3"
+repo_id = "facebook/sam3"
+repo_type = "model"
+revision = "3c879f39826c281e95690f02c7821c4de09afae7"
+allow_patterns = ["sam3.pt", "config.json", "LICENSE"]
+gated = true
+license = "SAM License (Meta, custom; covers code and weights)"
+notice = """\
+facebook/sam3 is gated: request access on https://huggingface.co/facebook/sam3 and log in \
+(huggingface-cli login or HF_TOKEN) before installing. The SAM3 code and weights are under \
+Meta's SAM License: use, modification and redistribution are allowed, but redistribution must \
+carry a copy of the license, publications using SAM3 must acknowledge it, use must comply with \
+trade controls, and it must not be used for military or warfare purposes, nuclear applications, \
+espionage, or guns and illegal weapons (ITAR / prohibited end uses). sam3.pt is about 3.45 GB."""
+
+[args]
+checkpoint = "{weights:sam3}/sam3.pt"

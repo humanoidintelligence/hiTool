@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "hitool"
-version = "0.0.1"
+version = "0.0.2"
 description = "A unified MCP tool layer for robot agents."
 readme = "README.md"
 requires-python = ">=3.9"
@@ -26,6 +26,7 @@ dependencies = ["numpy", "pyyaml", "msgpack", "pillow"]
 
 [project.optional-dependencies]
 gateway = ["mcp>=2.3", "uvicorn"]
+install = ["huggingface_hub>=0.23", "tomli>=1.1; python_version<'3.11'"]
 dev = ["pytest>=7.0", "ruff>=0.4", "mcp>=2.3", "uvicorn"]
 
 [project.scripts]

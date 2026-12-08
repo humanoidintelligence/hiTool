@@ -24,7 +24,7 @@ it (`pytest.importorskip`).
 |---|---|---|
 | New tool (a model behind a `family`) | `src/hitool/families/<family>.py` with a `ToolSpec`, `load()` and `run(**inputs)`; a commented entry in `examples/tools.yaml`; a row in the README and in `docs/tools.md` | The gateway and the worker |
 | New backend for an existing tool | A branch inside that family's `load()` / `run()`, selected by an arg (for example `detect_grasps(backend=...)`); a note in `docs/tools.md` | Other families |
-| New environment for a tool | A `python:` interpreter or a `project:` uv project; document the weights and the extra | Shared code |
+| New environment for a tool | An `envs/<env>/` directory with a `hitool-env.toml` manifest (pinned sources and weights, the tool `args`), a locked uv project and a conda `environment.yml`, so `hitool install <env>` builds it; document the weights and their license | Shared code |
 | Core (`spec.py`, `result.py`, `protocol.py`, `config.py`, the gateway, the worker) | Open an issue first. Every tool depends on these | |
 
 The README's [Add a tool](README.md#add-a-tool) has the short version. In full:

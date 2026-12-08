@@ -166,3 +166,101 @@ def test_run_no_points_in_range_is_success(tmp_path, worker):
     assert result.ok
     assert result.data["count"] == 0
     assert fam.backend.calls == []   # backend never called when the cloud is empty
+
+
+# --------------------------------------------------------------------------- sdk_dir
+
+
+def make_sdk(tmp_path, license=True):
+    d = tmp_path / "sdk"
+    d.mkdir()
+    (d / "gsnet.so").write_bytes(b"")
+    if license:
+        (d / "license").mkdir()
+        (d / "license" / "licenseCfg.json").write_text("{}")
+    return d
+
+
+def test_use_sdk_dir_puts_it_first_on_sys_path(tmp_path, monkeypatch):
+    import sys
+
+    from hitool.families import anygrasp
+
+    d = make_sdk(tmp_path)
+    monkeypatch.setattr(sys, "path", list(sys.path))
+    monkeypatch.delitem(sys.modules, "gsnet", raising=False)
+    assert anygrasp.use_sdk_dir(str(d)) == d.resolve()
+    assert sys.path[0] == str(d.resolve())
+    anygrasp.use_sdk_dir(d)
+    assert sys.path.count(str(d.resolve())) == 1
+
+
+def test_use_sdk_dir_names_what_is_missing(tmp_path, monkeypatch):
+    import sys
+    import types
+
+    from hitool.families import anygrasp
+
+    monkeypatch.setattr(sys, "path", list(sys.path))
+    with pytest.raises(RuntimeError, match="gsnet.so not found"):
+        anygrasp.use_sdk_dir(tmp_path)
+    d = make_sdk(tmp_path, license=False)
+    with pytest.raises(RuntimeError, match="licenseCfg.json not found"):
+        anygrasp.use_sdk_dir(d)
+    (d / "license").mkdir()
+    (d / "license" / "licenseCfg.json").write_text("{}")
+    other = types.ModuleType("gsnet")
+    other.__file__ = str(tmp_path / "elsewhere" / "gsnet" / "__init__.py")
+    monkeypatch.setitem(sys.modules, "gsnet", other)
+    with pytest.raises(RuntimeError, match="already imported"):
+        anygrasp.use_sdk_dir(d)
+    other.__file__ = str(d / "gsnet" / "__init__.py")  # what gsnet.so reports
+    anygrasp.use_sdk_dir(d)
+
+
+def test_backend_imports_gsnet_from_sdk_dir(tmp_path, monkeypatch):
+    """The backend imports gsnet only after sdk_dir is on sys.path, whatever the cwd."""
+    import sys
+    import types
+
+
+    d = make_sdk(tmp_path)
+    ckpt = tmp_path / "checkpoint_detection.tar"
+    ckpt.write_bytes(b"x")
+    monkeypatch.setattr(sys, "path", list(sys.path))
+    monkeypatch.chdir(tmp_path)
+    seen = {}
+
+    def create_detector(cfgs):
+        seen["path0"] = sys.path[0]
+        seen["cfgs"] = cfgs
+        return object()
+
+    fake = types.ModuleType("gsnet")
+    fake.__file__ = str(d / "gsnet" / "__init__.py")
+    fake.create_detector = create_detector
+    monkeypatch.setitem(sys.modules, "gsnet", fake)
+    fam = AnyGrasp(checkpoint=str(ckpt), sdk_dir=str(d), gripper_height=0.04)
+    assert fam.args["sdk_dir"] == str(d)
+    fam.device = "cuda:0"
+    fam.load()
+    assert seen["path0"] == str(d.resolve())
+    assert seen["cfgs"].checkpoint_path == str(ckpt) and seen["cfgs"].gripper_height == 0.04
+
+
+def test_backend_without_sdk_dir_keeps_sys_path(tmp_path, monkeypatch):
+    import sys
+    import types
+
+    from hitool.families import anygrasp
+
+    ckpt = tmp_path / "c.tar"
+    ckpt.write_bytes(b"x")
+    monkeypatch.setattr(sys, "path", list(sys.path))
+    before = list(sys.path)
+    fake = types.ModuleType("gsnet")
+    fake.create_detector = lambda cfgs: None  # license failed
+    monkeypatch.setitem(sys.modules, "gsnet", fake)
+    with pytest.raises(RuntimeError, match="working directory unless args.sdk_dir"):
+        anygrasp.AnyGraspBackend(device="cuda:0", checkpoint=str(ckpt))
+    assert sys.path == before

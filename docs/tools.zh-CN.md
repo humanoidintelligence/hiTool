@@ -9,13 +9,13 @@ hiTool 自带的工具，按类别列出。每个都是只读查询：它返回�
 
 | 工具 | 类别 | 运行于 | 本版本中 |
 |---|---|---|---|
-| [`segment`](#segment) | 感知 | GPU（SAM3） | family 已接好；需各自的环境和权重 |
-| [`segment_points`](#segment_points) | 感知 | GPU（SAM3） | family 已接好；需各自的环境和权重 |
-| [`detect`](#detect) | 感知 | GPU（Grounding DINO） | family 已接好；需各自的环境和权重 |
-| [`detect_grasps`](#detect_grasps) | 规划 | GPU（AnyGrasp、Contact-GraspNet 或 GraspGenX） | family 已接好；需各自的环境、license 和权重 |
-| [`estimate_depth`](#estimate_depth) | 感知 | GPU（MoGe-2） | family 已接好；需各自的环境和权重 |
-| [`point_image`](#point_image) | 感知 | GPU（MolmoPoint-8B） | family 已接好；需各自的环境和权重 |
-| [`predict_placement`](#predict_placement) | 规划 | GPU（AnyPlace） | family 已接好；需各自的环境和权重 |
+| [`segment`](#segment) | 感知 | GPU（SAM3） | `hitool install sam3` |
+| [`segment_points`](#segment_points) | 感知 | GPU（SAM3） | `hitool install sam3` |
+| [`detect`](#detect) | 感知 | GPU（Grounding DINO） | `hitool install detect` |
+| [`detect_grasps`](#detect_grasps) | 规划 | GPU（AnyGrasp、Contact-GraspNet 或 GraspGenX） | `hitool install anygrasp`（另需它的 license）、`contact_graspnet` 或 `graspgenx` |
+| [`estimate_depth`](#estimate_depth) | 感知 | GPU（MoGe-2） | `hitool install moge` |
+| [`point_image`](#point_image) | 感知 | GPU（MolmoPoint-8B） | `hitool install molmopoint` |
+| [`predict_placement`](#predict_placement) | 规划 | GPU（AnyPlace） | `hitool install anyplace` |
 | [`plan_path`](#plan_path) | 规划 | CPU（numpy） | 可用 |
 | [`frontiers`](#frontiers) | 规划 | CPU（numpy） | 可用 |
 | [`back_project`](#back_project) | 几何 | CPU（numpy） | 可用 |
@@ -23,7 +23,42 @@ hiTool 自带的工具，按类别列出。每个都是只读查询：它返回�
 | [`measure_mask`](#measure_mask) | 几何 | CPU（numpy） | 可用 |
 | [`echo`](#echo) | 感知 | CPU | 可用（测试替身） |
 
-已有设计但不在 0.0.1：带碰撞的轨迹规划（cuRobo 风格）。
+已有设计但不在 0.0.2：带碰撞的轨迹规划（cuRobo 风格）。
+
+## 安装
+
+每个 GPU 工具在自己的环境里运行。`hitool install <env>` 按源码仓库里的清单
+`envs/<env>/hitool-env.toml` 搭好它（用 `pip install -e '.[install]'` 装 hiTool）：
+
+1. 把环境需要的上游源码按固定的 commit 克隆到 `$HITOOL_HOME/src/<name>/`；
+2. 把权重按固定的 revision 下载到 `$HITOOL_HOME/weights/<name>/`（`--no-weights` 跳过；
+   `hitool fetch` 只做第 1、2 步）；
+3. 建环境：默认（`--env uv`）把 `envs/<env>/` `uv sync --frozen` 到 `envs/<env>/.venv`；
+   `--env conda` 则用 `envs/<env>/environment.yml` 建 conda 前缀 `$HITOOL_HOME/conda/<env>/`，
+   并把 hiTool 装进去；
+4. 运行该环境的构建步骤（如果有）；
+5. 打印一段给 `tools.yaml` 用的 `tools:`，`project:`（uv）或 `python:`（conda）、`device`
+   和 `args` 都已填好。
+
+`$HITOOL_HOME` 默认是 `~/.cache/hitool`；`install`、`fetch` 和 `status` 都可以用 `--home DIR`
+覆盖。设了 `UV_PROJECT_ENVIRONMENT` 时，uv 把环境建在那里而不是 `.venv`，worker 也要设同样的
+变量。已经做完的步骤都会跳过，所以重跑 `install` 很快。`hitool status [env...]` 按环境列出
+哪些环境、源码和权重已就位，并给出每份权重的 license。
+
+`install` 在下载每份源码或权重前打印它的 license，有说明（notice）时一并打印。下面每个工具的
+**环境**一段概括了这些说明。
+
+退出码：0 就绪；1 某一步失败（消息里写明是哪一步和哪条命令）；3 自动步骤都做完了，但还有手动
+步骤（例如接受 license）没做。`status` 在所列内容全部就绪时返回 0，否则返回 1。
+
+受限（gated）权重：先在 Hugging Face 页面上申请访问，再 `hf auth login` 或设 `HF_TOKEN`。
+`HF_ENDPOINT` 设成镜像时，公开权重从镜像下载，不带你的 token，其 LFS 文件按 huggingface.co 给的
+sha256 校验；受限权重只从 huggingface.co 下载，所以装它们时要取消 `HF_ENDPOINT`。
+
+`detect_grasps` 每个后端一个环境：写 `anygrasp`、`contact_graspnet` 或 `graspgenx`，或者传
+`--config tools.yaml`，按该工具的 `family:` 解析。`anygrasp` 需要你为每台机器自己申请的
+license 和 checkpoint，所以它们就位之前 `install anygrasp` 以退出码 3 结束（见
+[detect_grasps](#detect_grasps)）。
 
 ## segment
 
@@ -36,9 +71,15 @@ hiTool 自带的工具，按类别列出。每个都是只读查询：它返回�
 （`[width, height]`）；`masks`（存下的 bool 数组 `[count, height, width]`，作为文件路径返回）；
 `annotated`（叠加图 PNG，也作为图像嵌入）。
 
-**环境：** `sam3` 包要放在它自己的解释器里（它固定 `numpy<2`），把 `python:` 指向它。权重
-（约 3.45 GB）在首次启动时从 Hugging Face hub 下载（需 `facebook/sam3` 的受限访问），除非
-`args.checkpoint` 是本地的 `sam3.pt`。
+**环境：** `hitool install sam3`（Python 3.12、torch 2.10 配 CUDA 12.8、固定 commit 的 `sam3`
+包；它固定 `numpy<2`）。它下载 `sam3.pt`（约 3.45 GB）并把 `args.checkpoint` 设成它。权重是受限的：
+先在 [facebook/sam3](https://huggingface.co/facebook/sam3) 申请访问并登录（`hf auth login` 或
+`HF_TOKEN`）；它不经 `HF_ENDPOINT` 镜像下载。License：Meta 的 SAM License，覆盖代码和权重。允许
+使用、修改和再分发；再分发必须附上一份 license，发表的成果要致谢 SAM3，使用要遵守贸易管制，并且
+不得用于军事或战争、核应用、间谍活动以及枪支或非法武器。
+
+手动：把 `sam3` 包装进它自己的解释器，把 `python:` 指向它。不设 `args.checkpoint` 时，权重在
+首次启动时从 Hugging Face hub 下载（同样需要受限访问）。
 
 ## segment_points
 
@@ -58,8 +99,8 @@ hiTool 自带的工具，按类别列出。每个都是只读查询：它返回�
 `[count, height, width]`，作为文件路径返回）；`annotated`（画出最高分 mask、所有候选框和这些点
 的 PNG）。
 
-**环境：** 和 `segment` 同一个解释器和权重；把 `python:` 指向它，用本地 checkpoint 时设同样的
-`args.checkpoint`。模型会带上 SAM3 的交互（SAM 1 任务）头，其权重也在同一个 `sam3.pt` 里。
+**环境：** 和 `segment` 同一个环境和权重：`hitool install sam3` 会给两个工具都打印条目。手动时
+把 `python:` 指向同一个解释器，用 checkpoint 时设同样的 `args.checkpoint`。模型会带上 SAM3 的交互（SAM 1 任务）头，其权重也在同一个 `sam3.pt` 里。
 
 ## detect
 
@@ -71,8 +112,12 @@ hiTool 自带的工具，按类别列出。每个都是只读查询：它返回�
 **输出：** `detections`（`[{label, score, box: [x0, y0, x1, y1]}]`，分数降序）；`count`；
 `image_size`；`annotated`（叠加图 PNG）。
 
-**环境：** [`envs/detect`](../envs/detect) 这个 uv 项目（先 `uv sync --project envs/detect`）。
-权重在首次启动时从 Hugging Face hub 下载，除非 `args.model_id` 是本地目录。
+**环境：** `hitool install detect`（conda 用 Python 3.11，uv 用 3.10 到 3.12；torch 2.7.1、
+`transformers` 4.53.2）。它下载 `IDEA-Research/grounding-dino-tiny`（约 0.7 GB）并把
+`args.model_id` 设成它。License：Apache-2.0。
+
+手动：`uv sync --project envs/detect`，设 `project: envs/detect`（相对 `tools.yaml` 所在目录）。
+`args.model_id` 不是本地目录时，权重在首次启动时从 Hugging Face hub 下载。
 
 ## detect_grasps
 
@@ -91,9 +136,31 @@ depth}]`，相机系，分数降序）；`count`；`grasp_array`（存下的 flo
 `[score, tx, ty, tz, r00..r22, width, height, depth]`，作为文件路径返回）。没找到抓取不是
 错误：`count` 为 0。
 
-**环境：** AnyGrasp SDK 的 conda 环境（torch cu121 + MinkowskiEngine + `gsnet` 扩展），把
-`python:` 指向该解释器。需要 GPU、一份按机器签发的 AnyGrasp license，以及把 `args.checkpoint`
-指向 `checkpoint_detection.tar`。`gsnet.so` 和 license 目录按 worker 的工作目录相对解析。
+**环境：** `hitool install anygrasp --env conda`（只支持 conda：CUDA 扩展要用 conda 装进环境的
+CUDA 12.1 toolkit 和 openblas 编译，uv 提供不了）。它按固定 commit 克隆
+[AnyGrasp SDK](https://github.com/graspnet/anygrasp_sdk)、作者的 MinkowskiEngine fork 和
+graspnetAPI，建 Python 3.10 + torch 2.4.1 cu121 的环境，编译 MinkowskiEngine、pointnet2 和
+graspnetAPI，再把 SDK 里对应这个 Python 的 `gsnet` 库复制到 `$HITOOL_HOME/weights/anygrasp/gsnet.so`。
+编译需要 NVIDIA 显卡驱动和系统里一个 12 或更低版本的 gcc/g++（例如 `gcc-10`），缺什么构建步骤
+会说明。耗时较长（光 MinkowskiEngine 就要几十分钟）。
+
+AnyGrasp 库只有在作者为某台机器签发的 license 下才能运行，检测 checkpoint 随 license 一起发。
+获取它们是 `install` 替你做不了的手动步骤；两者就位之前 `install anygrasp` 以退出码 3 结束并打印
+下面的步骤，`hitool status anygrasp` 也把它们列为未完成：
+
+1. 用 `install` 给出的命令打印本机的 feature ID
+   （`<环境 python> envs/anygrasp/gsnet_tool.py feature-id $HITOOL_HOME/weights/anygrasp`）；
+2. 用它填作者的[表单](https://forms.gle/XVV3Eip8njTYJEBo6)申请；作者通过邮件回复，通常在 5 个
+   工作日内；
+3. 把 license 解压到 `$HITOOL_HOME/weights/anygrasp/license/`（`licenseCfg.json` 以及 `.lic`、
+   `.public_key`、`.signature` 文件），把 `checkpoint_detection.tar` 放到
+   `$HITOOL_HOME/weights/anygrasp/`；
+4. 再跑一次 `hitool install anygrasp --env conda`：它用 SDK 自己的检查验证 license，退出码 0。
+
+license 绑定机器、归你所有：不要拷到别的机器，也不要再分发它或 checkpoint。打印的 `args` 是
+`checkpoint` 和 `sdk_dir`（`$HITOOL_HOME/weights/anygrasp`）：gsnet 从 `sdk_dir` 里 `gsnet.so`
+旁边的 `license/` 读 license，所以 worker 可以从任何目录启动。不给 `sdk_dir` 时照旧从 `sys.path`
+导入 `gsnet`（实际上就是 worker 的工作目录里要有 `gsnet.so` 和 `license/`）。
 
 ### Contact-GraspNet 后端
 
@@ -107,9 +174,15 @@ family `contact_graspnet`，工具名相同，输出同样是 `grasps` / `count`
 和 `collision_detection`）。给了 mask 时，在物体周围的一个盒子里预测抓取，只留接触点落在物体
 上的；这是推荐用法。不给 mask 时模型看整个场景，分数低且平（大量并列）。
 
-**环境：** 自己的解释器，装 torch 和 `contact_graspnet_pytorch` 仓库（纯 PyTorch，无需编译
-扩展）；`args.root` 指向该仓库，默认用仓库自带的 `checkpoints/contact_graspnet`，可用
-`args.checkpoint_dir` 改。需要 GPU（约 2.4 GB）。上游 license 只允许非商业的研究和评估用途。
+**环境：** `hitool install contact_graspnet`（Python 3.10、torch 2.4.1 配 CUDA 12.1）。它按固定
+commit 克隆 `contact_graspnet_pytorch`，把 `args.root` 设成这份 checkout。训练好的 checkpoint
+（27 MB）就在 checkout 里的 `checkpoints/contact_graspnet`，未设 `args.checkpoint_dir` 时用它；
+没有单独的权重下载。纯 PyTorch，无需编译扩展。需要 GPU（约 2.4 GB）。License：NVIDIA Source Code
+License for Contact-GraspNet（checkout 里的 `License.pdf`），覆盖代码和 checkpoint：只允许非商业
+使用，即研究或评估用途；再分发必须附上完整 license 并保留其声明。
+
+手动：一个装了 torch 的解释器加 `contact_graspnet_pytorch` 的 checkout；把 `python:` 指向该解释器，
+`args.root` 指向 checkout。
 
 ### GraspGenX 后端
 
@@ -127,11 +200,16 @@ Fetch、Schunk WSG 50 和多种多指手等，完整列表见工具描述），�
 时范围内所有点都算作这个物体，也就没有场景可做碰撞检测。物体有效点少于 100 个时返回
 `count: 0`。
 
-**环境：** 自己的解释器，装 torch 和 GraspGenX 仓库（`args.root`，不需要 pip 安装）；
-`args.checkpoint_dir` 放 HF `adithyamurali/GraspGenXModel` 的 `gen/` 和 `dis/`（`release/`），
-`args.gripper_dir` 放 `adithyamurali/gripper_descriptions` 数据集（只读每个夹爪的
-`config.json` 和 `coll_mesh.obj`）。纯 PyTorch，无需编译扩展，启动时不下载任何东西。需要
-GPU（峰值约 1.8 GB）。代码 Apache-2.0，权重为 NVIDIA Open Model License。
+**环境：** `hitool install graspgenx`（Python 3.11、torch 2.4.1 配 CUDA 12.1）。它按固定 commit
+克隆 GraspGenX，下载 checkpoint（约 1.6 GB，HF `adithyamurali/GraspGenXModel` 的 `release/`）和
+夹爪描述（`adithyamurali/gripper_descriptions` 数据集里每个夹爪的 `config.json` 和
+`coll_mesh.obj`），并设好 `args.root`、`args.checkpoint_dir`、`args.gripper_dir` 和
+`args.gripper: franka_panda`。纯 PyTorch，无需编译扩展，启动时不下载任何东西。需要 GPU（峰值约
+1.8 GB）。License：代码 Apache-2.0；checkpoint 为 NVIDIA Open Model License（商用或再分发前先读）；
+夹爪描述为 MIT，每个夹爪的资产各有条款，列在 `LICENSE_ASSETS` 里。
+
+手动：一个装了 torch 的解释器加 GraspGenX 的 checkout（不需要 pip 安装）。`args.root` 指向
+checkout，`args.checkpoint_dir` 指向放 `gen/` 和 `dis/` 的目录，`args.gripper_dir` 指向夹爪描述。
 
 ## estimate_depth
 
@@ -153,9 +231,13 @@ GPU（峰值约 1.8 GB）。代码 Apache-2.0，权重为 NVIDIA Open Model Lice
 `confidence_semantics`（MoGe-2 不给逐像素置信度，为 `none`）；`metadata`；`preview`（带范围标注的
 伪彩色深度图，PNG）。坐标系：相机系（原点在相机，x 向右，y 向下，z 向前）。
 
-**环境：** 独立解释器，装 torch 和 `moge` 包（MoGe-2，MIT），把 `python:` 指向它。权重（约
-1.3 GB，`Ruicheng/moge-2-vitl-normal`）首次启动时从 Hugging Face hub 下载，除非
-`args.model_id` 指向本地 `model.pt`。1280x720 时约占 3.3 GB 显存，RTX 4090 上每张约 0.2 s。
+**环境：** `hitool install moge`（Python 3.10、torch 2.5.1 配 CUDA 12.4、固定 commit 的 `moge`
+包，不带它的 MoGe-3 extra）。它下载 `model.pt`（约 1.3 GB，`Ruicheng/moge-2-vitl-normal`）并把
+`args.model_id` 设成它。License：MIT（代码和权重）。1280x720 时约占 3.3 GB 显存，RTX 4090 上每张
+约 0.2 s。
+
+手动：一个装了 torch 和 `moge` 包的解释器，把 `python:` 指向它。`args.model_id` 不是本地文件时，
+权重在首次启动时从 Hugging Face hub 下载。
 
 ## point_image
 
@@ -172,11 +254,15 @@ prompt 原样传给模型，否则包成 `Point to <prompt>.`）；`reference_im
 **输出：** `points`（`[[x, y], ...]`，输入图像的像素坐标，原点在左上角）；`count`（没有匹配时为 0，
 不算错误）；`image_size`；`annotated`（画上点的图，PNG）。
 
-**环境：** 独立解释器，装 torch >= 2.6（模型代码需要；测过 2.10）和 `transformers==4.57.1`，把
-`python:` 指向它。权重（`allenai/MolmoPoint-8B`，33 GB）用 `trust_remote_code` 加载；把
-`args.model_id` 设成本地副本。bfloat16 下约占 19 GB 显存，所以基本要独占一张 24 GB 的卡；RTX 4090
-上每次 1 到 2.5 s。License：Apache-2.0（代码和权重，依据模型卡）。模型卡还写明该模型面向研究和
-教育用途，并且训练用的数据集仅限学术、非商业研究使用；商用前请先确认。
+**环境：** `hitool install molmopoint`（Python 3.11、torch 2.10 配 CUDA 12.8、`transformers`
+4.57.1；模型代码需要 torch >= 2.6）。它下载 `allenai/MolmoPoint-8B`（约 35 GB；模型代码随权重一起
+发布，用 `trust_remote_code` 加载）并把 `args.model_id` 设成它。bfloat16 下约占 19 GB 显存，所以
+基本要独占一张 24 GB 的卡；RTX 4090 上每次 1 到 2.5 s。License：Apache-2.0（代码和权重，依据模型卡）。
+模型卡还写明该模型面向研究和教育用途，须遵守 Ai2 的 Responsible Use Guidelines，并且训练用的
+第三方数据集仅限学术、非商业研究使用；商用前请先确认这些条款。
+
+手动：一个装了 torch >= 2.6 和 `transformers==4.57.1` 的解释器；把 `python:` 指向它，
+`args.model_id` 指向权重的本地副本。
 
 ## predict_placement
 
@@ -197,9 +283,16 @@ mask，或配合 `object_id` / `region_id` 的标签图），二者不能同时�
 `[count, 4, 4]`，作为文件路径返回）；`annotated`（给了 `image` 时：每个放置后的物体按各自颜色投影到
 图上）。坐标系：相机系。
 
-**环境：** 独立解释器，用上游的依赖栈（Python 3.9、torch 1.13.1 cu117、torch-scatter、
-torch-cluster、airobot）和 [ac-rad/anyplace](https://github.com/ac-rad/anyplace) 的 `anyplace` 包；
-把 `args.source_dir` 设成它的 `anyplace/` 包目录，`args.checkpoint` 设成 HF 数据集
+**环境：** `hitool install anyplace`（Python 3.9、torch 1.13.1 配 CUDA 11.7、PyG 的 torch-scatter
+和 torch-cluster）。它按固定 commit 克隆 [ac-rad/anyplace](https://github.com/ac-rad/anyplace)
+并把 checkout 放上 `sys.path`，从 HF 数据集 `yuchiallanzhao/anyplace` 下载 checkpoint 压缩包
+（371 MB）并解压，设好 `args.source_dir` 和 `args.checkpoint`（multitask 的 `model.pth`）。airobot
+不带它自己的依赖（ROS、gym、pybullet）安装，因为 AnyPlace 只用它的日志辅助函数；`knn_cuda` 的
+wheel 已经下载不到，放置模型也从不调用它，所以用一个桩包代替。
+
+手动：一个用上游依赖栈（Python 3.9、torch 1.13.1 cu117、torch-scatter、torch-cluster、airobot）
+的解释器，加 [ac-rad/anyplace](https://github.com/ac-rad/anyplace) 的 `anyplace` 包；把
+`args.source_dir` 设成它的 `anyplace/` 包目录，`args.checkpoint` 设成 HF 数据集
 `yuchiallanzhao/anyplace` 里的 multitask `model.pth`。约占 0.4 GB 显存，RTX 4090 上每次约
 1.4 s。License：代码是 MIT。checkpoint 所在的数据集没有写 license，条款不明；再分发或商用前请先问
 作者。

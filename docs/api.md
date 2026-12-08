@@ -76,6 +76,10 @@ hitool up    --config PATH [--profile NAME | --tool NAME] [--transport stdio|htt
 hitool serve --config PATH --tool NAME [--host HOST] [--port PORT] [--device DEV]
 hitool mcp   --config PATH [--transport ...] [--worker NAME=URL] [--name NAME]
                            [--host HOST] [--port PORT]
+hitool install [NAME ...] [--all] [--env uv|conda] [--no-weights] [--config PATH]
+                          [--home DIR]
+hitool fetch   [NAME ...] [--all] [--home DIR]
+hitool status  [NAME ...] [--home DIR]
 ```
 
 - **`list`** — print the tools, profiles and registered families of a config.
@@ -89,6 +93,10 @@ hitool mcp   --config PATH [--transport ...] [--worker NAME=URL] [--name NAME]
   NAME=URL` points it at a specific worker (repeatable); with none, it reads the workers a
   running `hitool up` wrote. `--name` sets the MCP server name (default `hitool`; `up
   --tool` sets it to the tool name).
+- **`install`** — build model environments from `envs/<env>/` (needs the `install` extra
+  and a source checkout); `fetch` downloads only their sources and weights, `status`
+  shows what is in place. A `NAME` is an environment or a tool. See
+  [Tools](tools.md#install).
 
 The HTTP `--host` / `--port` override `gateway.host` / `gateway.port` from the config.
 

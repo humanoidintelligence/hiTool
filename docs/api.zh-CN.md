@@ -71,6 +71,10 @@ hitool up    --config PATH [--profile NAME | --tool NAME] [--transport stdio|htt
 hitool serve --config PATH --tool NAME [--host HOST] [--port PORT] [--device DEV]
 hitool mcp   --config PATH [--transport ...] [--worker NAME=URL] [--name NAME]
                            [--host HOST] [--port PORT]
+hitool install [NAME ...] [--all] [--env uv|conda] [--no-weights] [--config PATH]
+                          [--home DIR]
+hitool fetch   [NAME ...] [--all] [--home DIR]
+hitool status  [NAME ...] [--home DIR]
 ```
 
 - **`list`** — 打印某个配置的工具、profile 和已注册的 family。
@@ -82,6 +86,9 @@ hitool mcp   --config PATH [--transport ...] [--worker NAME=URL] [--name NAME]
 - **`mcp`** — 只跑 gateway，针对已经起好的 worker。`--worker NAME=URL` 让它指向指定 worker
   （可重复）；都不给时，读取正在运行的 `hitool up` 写出的 worker。`--name` 设置 MCP server 名
   （默认 `hitool`；`up --tool` 会设成工具名）。
+- **`install`** — 按 `envs/<env>/` 搭建模型环境（需要 `install` 这个 extra 和源码仓库）；`fetch`
+  只下载源码和权重，`status` 列出已就位的内容。`NAME` 可以是环境或工具。见
+  [工具](tools.zh-CN.md#安装)。
 
 HTTP 的 `--host` / `--port` 覆盖配置里的 `gateway.host` / `gateway.port`。
 

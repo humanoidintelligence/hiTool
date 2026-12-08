@@ -1,0 +1,30 @@
+# Install manifest for the MoGe-2 environment (tool estimate_depth). See docs for
+# `hitool install`. The moge package is a pinned git dependency in pyproject.toml /
+# environment.yml (installed without its MoGe-3 extras), so no separate source checkout
+# is needed.
+name = "moge"
+tools = ["estimate_depth"]
+families = ["moge"]
+python = "3.10"
+gpu = true
+
+[[weights]]
+name = "moge-2-vitl-normal"
+repo_id = "Ruicheng/moge-2-vitl-normal"
+repo_type = "model"
+revision = "cb0e8bbd6b1e243589717c78e750b1ba4c093acf"
+# model.pt: 1,323,815,904 bytes, sha256 280741fd09bc3f403ccff9967784c2a391b52d2c0742ae3efdb21d9f90cc1a01
+allow_patterns = ["model.pt"]
+gated = false
+license = "MIT"
+notice = ""
+
+# uv installs moge from pyproject.toml (the check passes, nothing to run). conda's
+# environment.yml cannot drop moge's MoGe-3 extras, so moge is installed here without them.
+[[build]]
+name = "moge"
+run = "{python} -m pip install --no-deps 'moge @ git+https://github.com/microsoft/MoGe.git@74fbce054ebed49800de42d0ad0e83495065719a'"
+check = "{python} -c 'import moge.model.v2'"
+
+[args]
+model_id = "{weights:moge-2-vitl-normal}/model.pt"

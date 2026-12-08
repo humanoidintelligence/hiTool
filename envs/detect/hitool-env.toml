@@ -1,0 +1,19 @@
+# Install manifest of the detect environment (Grounding DINO through HF transformers).
+# `hitool install detect` downloads the weights below and builds this uv project (or the
+# conda environment.yml with --env conda). See docs/tools.md#install.
+name = "detect"
+tools = ["detect"]
+families = ["detect"]
+python = "3.11"
+gpu = true
+
+[[weights]]
+name = "grounding-dino-tiny"
+repo_id = "IDEA-Research/grounding-dino-tiny"
+revision = "a2bb814dd30d776dcf7e30523b00659f4f141c71"
+# The repo has the same weights twice (model.safetensors and pytorch_model.bin); take one.
+allow_patterns = ["*.json", "*.txt", "model.safetensors"]
+license = "Apache-2.0"
+
+[args]
+model_id = "{weights:grounding-dino-tiny}"

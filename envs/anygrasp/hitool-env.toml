@@ -1,0 +1,93 @@
+# Install manifest for the AnyGrasp environment (tool detect_grasps, family anygrasp). See
+# the docs for `hitool install`. Python 3.10, torch 2.4.1 cu121, the CUDA 12.1 toolkit in the
+# env (environment.yml); MinkowskiEngine, pointnet2 and graspnetAPI are compiled below.
+#
+# Everything AnyGrasp-specific at run time lives in one directory, {home}/weights/anygrasp
+# (the family's args.sdk_dir): gsnet.so (copied from the SDK by a build step), license/ and
+# checkpoint_detection.tar (both from the AnyGrasp authors, the two [[manual]] steps). gsnet
+# reads its license from license/ beside gsnet.so, so the worker's cwd does not matter.
+name = "anygrasp"
+tools = ["detect_grasps"]
+families = ["anygrasp"]
+python = "3.10"
+gpu = true
+
+# conda only: compiling MinkowskiEngine and pointnet2 needs nvcc 12.1 with the CUDA dev
+# headers and libraries (cusparse, cublas, thrust) matching torch's cu121 build, plus an
+# openblas with headers. conda installs both into the env; uv cannot supply a CUDA toolkit
+# to compile against, and MinkowskiEngine's setup.py calls pip, which a uv venv lacks.
+envs = ["conda"]
+envs_note = """AnyGrasp's CUDA extensions are compiled against the CUDA 12.1 toolkit and \
+openblas that conda installs into the environment; uv cannot provide them. Use --env conda."""
+
+# The SDK: gsnet_versions/ (the licensed gsnet library, one per Python version), pointnet2
+# and the demo. The checkout is only read: the gsnet .so for the env's Python is copied
+# out, pointnet2 is compiled from it.
+[[sources]]
+name = "anygrasp_sdk"
+url = "https://github.com/graspnet/anygrasp_sdk.git"
+commit = "b8eaafc9eca7babd5208e7a5ade3c561060be4c5"
+install = "none"
+license = "no license file; the gsnet library runs only with a per-machine license from the AnyGrasp authors"
+notice = """The AnyGrasp SDK's gsnet library is licensed per machine: it runs only with a \
+license issued by the AnyGrasp authors for this machine's feature ID, and the detection \
+checkpoint comes with that license. hitool install does not obtain either; it tells you how \
+to apply and where to put them. Do not redistribute the license or the checkpoint."""
+
+# The AnyGrasp authors' fork of MinkowskiEngine 0.5.4, branch cuda-12-1.
+[[sources]]
+name = "MinkowskiEngine"
+url = "https://github.com/chenxi-wang/MinkowskiEngine.git"
+commit = "35862757e2586abc3b1528e012b6d80ce758a92c"
+install = "none"
+license = "MIT"
+
+[[sources]]
+name = "graspnetAPI"
+url = "https://github.com/graspnet/graspnetAPI.git"
+commit = "eb57dd2092d8dbe05312a29c3d0c22f3226efbfc"
+install = "none"
+license = "MIT"
+
+# build_ext.sh checks nvcc 12.1, a gcc <= 12 and openblas first and says what is missing.
+[[build]]
+name = "MinkowskiEngine"
+run = "bash {env_dir}/build_ext.sh minkowski {src:MinkowskiEngine}"
+check = "{python} -c 'import MinkowskiEngine'"
+
+[[build]]
+name = "pointnet2"
+run = "bash {env_dir}/build_ext.sh pointnet2 {src:anygrasp_sdk}"
+check = "{python} -c 'import torch, pointnet2._ext'"
+
+[[build]]
+name = "graspnetAPI"
+run = "bash {env_dir}/build_ext.sh graspnetapi {src:graspnetAPI}"
+check = "{python} -c 'import graspnetAPI, grasp_nms'"
+
+[[build]]
+name = "gsnet.so"
+run = "{python} -I {env_dir}/gsnet_tool.py copy {src:anygrasp_sdk} {home}/weights/anygrasp"
+check = "{python} -I {env_dir}/gsnet_tool.py same {src:anygrasp_sdk} {home}/weights/anygrasp"
+
+# The check is the SDK's own check_license on the license as you received it.
+[[manual]]
+name = "AnyGrasp license"
+check = "{python} -I {env_dir}/gsnet_tool.py check {home}/weights/anygrasp"
+instructions = """AnyGrasp needs a license issued for this machine. (1) Print the machine's \
+feature ID: {python} -I {env_dir}/gsnet_tool.py feature-id {home}/weights/anygrasp \
+(drop a trailing % if there is one). (2) Apply with it through the AnyGrasp authors' form, \
+https://forms.gle/XVV3Eip8njTYJEBo6 (they usually reply by email within 5 working days; \
+check the spam folder). (3) Unzip the license you receive so that the files sit in \
+{home}/weights/anygrasp/license/ (licenseCfg.json, <name>.lic, <name>.public_key, \
+<name>.signature). Then run hitool install anygrasp --env conda again."""
+
+[[manual]]
+name = "AnyGrasp checkpoint"
+check = "test -s {home}/weights/anygrasp/checkpoint_detection.tar"
+instructions = """The AnyGrasp authors send the detection checkpoint together with the \
+license. Put it at {home}/weights/anygrasp/checkpoint_detection.tar."""
+
+[args]
+checkpoint = "{home}/weights/anygrasp/checkpoint_detection.tar"
+sdk_dir = "{home}/weights/anygrasp"

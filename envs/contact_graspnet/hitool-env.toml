@@ -1,0 +1,24 @@
+name = "contact_graspnet"
+tools = ["detect_grasps"]
+families = ["contact_graspnet"]
+python = "3.10"
+gpu = true
+
+# The PyTorch port of NVlabs Contact-GraspNet. Pure PyTorch, nothing to build; the family
+# adds the checkout to sys.path. The trained checkpoint is committed in this repo
+# (checkpoints/contact_graspnet/checkpoints/model.pt, 26.6 MB, plain git blob, no LFS,
+# sha256 39fc3439d5814043ba64e0715c127c2e8aca6ea376c22614e11af1bc89317762), so there is
+# no separate [[weights]] entry: the family's default checkpoint_dir is inside the clone.
+[[sources]]
+name = "contact_graspnet_pytorch"
+url = "https://github.com/elchun/contact_graspnet_pytorch.git"
+commit = "2d71da4e50a04aa353352d1cae99f20f7022145b"
+install = "none"
+license = "NVIDIA Source Code License for Contact-GraspNet (non-commercial)"
+notice = """Contact-GraspNet (code and the bundled checkpoint) is under the NVIDIA Source Code \
+License for Contact-GraspNet (License.pdf in the checkout). Section 3.3: the Work and any \
+derivative works may be used non-commercially only, which means for research or evaluation \
+purposes only. Redistribution must include the full license and keep its notices."""
+
+[args]
+root = "{src:contact_graspnet_pytorch}"

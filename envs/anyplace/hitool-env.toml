@@ -1,0 +1,60 @@
+# Install manifest for the AnyPlace environment (tool predict_placement). See docs for
+# `hitool install`. Python 3.9, torch 1.13.1 cu117 and PyG's torch-scatter / torch-cluster
+# wheels (pyproject.toml / environment.yml).
+name = "anyplace"
+tools = ["predict_placement"]
+families = ["anyplace"]
+python = "3.9"
+gpu = true
+gpu_memory_mb = 2000
+
+# The checkout's root goes on sys.path, so `import anyplace` finds the anyplace/ package
+# directory (no __init__.py, a namespace package). Upstream's `pip install -e .` would also
+# build a Cython extension (triangle_hash) that the inference path never imports.
+[[sources]]
+name = "anyplace"
+url = "https://github.com/ac-rad/anyplace.git"
+commit = "3049f78ad226ba0d9e54c63e2ca7ad7bbcfaa45e"
+install = "path"
+license = "MIT"
+notice = ""
+
+# The HF dataset holds checkpoints, eval scenes, training data and CAD files (about 37 GB);
+# only the checkpoint zip (371 MB) is downloaded. It unpacks to anyplace_ckpts/<task>/model.pth
+# for five tasks; the family uses anyplace_multitask
+# (sha256 d3d33f0a279633c25f252960a208d4b4447a756f0cff8e94be0faadc20dc5be5).
+[[weights]]
+name = "anyplace"
+repo_id = "yuchiallanzhao/anyplace"
+repo_type = "dataset"
+revision = "669f1b0ebcbe2ae3a72970ff31e911e8af73b2d6"
+allow_patterns = ["anyplace_ckpts.zip", "README.md"]
+gated = false
+license = "not stated"
+notice = """The AnyPlace checkpoints (HF dataset yuchiallanzhao/anyplace) come with no license: \
+the dataset has no LICENSE file and its card states none. The code (ac-rad/anyplace) is MIT, \
+but that does not cover the checkpoints, so their terms are unclear. Ask the authors before \
+redistributing them or using them commercially."""
+
+# conda only: uv has airobot and the knn_cuda stub in its lock (the checks pass, nothing to
+# run). airobot's own requirements pull ROS, gym, pybullet and sphinx; anyplace only uses its
+# log helpers, hence --no-deps. knn_cuda: the real KNN_CUDA wheel is gone (404); anyplace
+# imports it at module level but never uses it for placement, so a stub stands in.
+[[build]]
+name = "airobot"
+run = "{python} -m pip install --no-deps 'airobot @ git+https://github.com/Improbable-AI/airobot.git@7ae04feb07d554835bf6d917063def26c8b7e1d1'"
+check = "{python} -c 'import airobot'"
+
+[[build]]
+name = "knn_cuda stub"
+run = "{python} -m pip install --no-deps {env_dir}/knn_cuda_stub"
+check = "{python} -c 'import knn_cuda'"
+
+[[build]]
+name = "unzip checkpoints"
+run = "{python} -I {env_dir}/unzip_weights.py {weights:anyplace}/anyplace_ckpts.zip {weights:anyplace}"
+check = "test -s {weights:anyplace}/anyplace_ckpts/anyplace_multitask/model.pth"
+
+[args]
+source_dir = "{src:anyplace}/anyplace"
+checkpoint = "{weights:anyplace}/anyplace_ckpts/anyplace_multitask/model.pth"

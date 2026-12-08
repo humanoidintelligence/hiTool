@@ -198,11 +198,15 @@ class AnyGrasp(Family):
     ``args``: ``checkpoint`` (path to ``checkpoint_detection.tar``, required for the real
     model); ``gripper_height`` (metres, default 0.03); ``max_gripper_width`` (metres, clamped
     to (0, 0.1], default 0.1); ``depth_trunc`` (drop points beyond this many metres, default
-    1.0). The gripper geometry is fixed when the detector is built, so it lives in ``args``,
-    not per call. ``backend`` (tests only) replaces the model.
+    1.0); ``sdk_dir`` (a directory holding the SDK's ``gsnet.so`` and the ``license/``
+    directory next to it, as ``hitool install anygrasp`` lays it out). The gripper geometry is
+    fixed when the detector is built, so it lives in ``args``, not per call. ``backend`` (tests
+    only) replaces the model.
 
-    The SDK's ``gsnet.so`` and its license are found relative to the process working
-    directory, so the worker for this tool must run from a directory that holds both.
+    gsnet reads its license from ``license/`` beside the ``gsnet.so`` it was imported from.
+    With ``sdk_dir`` that is ``<sdk_dir>/license``, whatever the worker's working directory.
+    Without it, ``gsnet`` is imported from ``sys.path`` as before, which in practice means
+    the worker runs from a directory that holds ``gsnet.so`` and ``license/``.
     """
 
     spec = ToolSpec(
@@ -255,10 +259,12 @@ class AnyGrasp(Family):
     )
 
     def __init__(self, checkpoint: str | None = None, gripper_height: float = 0.03,
-                 depth_trunc: float = 1.0, backend: Backend | None = None, **args: Any) -> None:
+                 depth_trunc: float = 1.0, sdk_dir: str | None = None,
+                 backend: Backend | None = None, **args: Any) -> None:
         super().__init__(checkpoint=checkpoint, gripper_height=gripper_height,
-                         depth_trunc=depth_trunc, **args)
+                         depth_trunc=depth_trunc, sdk_dir=sdk_dir, **args)
         self.checkpoint = checkpoint
+        self.sdk_dir = sdk_dir
         self.gripper_height = float(gripper_height)
         self.depth_trunc = float(depth_trunc)
         self.backend = backend
@@ -267,7 +273,7 @@ class AnyGrasp(Family):
         if self.backend is None:
             self.backend = AnyGraspBackend(
                 device=self.device, checkpoint=self.checkpoint,
-                gripper_height=self.gripper_height)
+                gripper_height=self.gripper_height, sdk_dir=self.sdk_dir)
 
     def run(self, depth: Any, K: Any, image: np.ndarray | None = None,
             mask: Any = None, object_id: Any = None, workspace: Any = None,
@@ -318,17 +324,44 @@ class AnyGrasp(Family):
         return path.resolve()
 
 
+def use_sdk_dir(sdk_dir: str | Path) -> Path:
+    """Make ``import gsnet`` load ``<sdk_dir>/gsnet.so`` (and so its ``license/``).
+
+    Checks that both are there, then puts ``sdk_dir`` first on ``sys.path``. Raises
+    :class:`RuntimeError` naming the missing file. A ``gsnet`` imported from elsewhere
+    before this is an error too, since the license is read beside that module.
+    """
+    import sys
+
+    d = Path(sdk_dir).expanduser().resolve()
+    if not (d / "gsnet.so").is_file():
+        raise RuntimeError(f"args.sdk_dir: {d / 'gsnet.so'} not found (hitool install "
+                           "anygrasp copies it there)")
+    if not (d / "license" / "licenseCfg.json").is_file():
+        raise RuntimeError(f"args.sdk_dir: {d / 'license' / 'licenseCfg.json'} not found; "
+                           "put the AnyGrasp license issued for this machine in "
+                           f"{d / 'license'} (see `hitool status anygrasp`)")
+    loaded = sys.modules.get("gsnet")
+    # gsnet.so reports its __file__ as <dir>/gsnet/__init__.py
+    if loaded is not None and d not in Path(getattr(loaded, "__file__", "") or "/").parents:
+        raise RuntimeError(f"gsnet is already imported from {loaded.__file__}, not {d}")
+    if str(d) not in sys.path:
+        sys.path.insert(0, str(d))
+    return d
+
+
 class AnyGraspBackend:
     """The real backend: the AnyGrasp ``gsnet`` detector on one GPU.
 
-    Importing ``gsnet`` runs a license check that reads a ``license/`` directory and the
-    machine's feature id, both resolved relative to the process working directory; the
-    detector weights come from ``checkpoint``. torch, gsnet and graspnetAPI are imported here
-    so ``import hitool`` needs none of them.
+    ``create_detector`` checks the license in ``license/`` beside the imported ``gsnet.so``
+    against the machine's feature id; ``sdk_dir`` (see :func:`use_sdk_dir`) says which
+    ``gsnet.so`` that is. The detector weights come from ``checkpoint``. torch, gsnet and
+    graspnetAPI are imported here so ``import hitool`` needs none of them.
     """
 
     def __init__(self, device: str, checkpoint: str | None, gripper_height: float = 0.03,
-                 max_gripper_width: float = MAX_GRIPPER_WIDTH) -> None:
+                 max_gripper_width: float = MAX_GRIPPER_WIDTH,
+                 sdk_dir: str | None = None) -> None:
         import argparse
 
         if not checkpoint:
@@ -336,7 +369,9 @@ class AnyGraspBackend:
                 "detect_grasps needs args.checkpoint set to checkpoint_detection.tar")
         if not Path(checkpoint).is_file():
             raise RuntimeError(f"checkpoint not found: {checkpoint}")
-        from gsnet import create_detector  # the license check runs on import
+        if sdk_dir:
+            use_sdk_dir(sdk_dir)
+        from gsnet import create_detector  # create_detector runs the license check
 
         self._max_gripper_width = max(0.0, min(MAX_GRIPPER_WIDTH, float(max_gripper_width)))
         cfgs = argparse.Namespace(
@@ -346,9 +381,13 @@ class AnyGraspBackend:
         )
         detector = create_detector(cfgs)
         if not detector:
+            where = (f"{sdk_dir}/license" if sdk_dir else
+                     "license/ next to the gsnet.so on sys.path (the worker's working "
+                     "directory unless args.sdk_dir is set)")
             raise RuntimeError(
-                "AnyGrasp failed to create the detector; check the license and gsnet.so "
-                "(both are found relative to the worker's working directory)")
+                f"AnyGrasp failed to create the detector; the license check failed or the "
+                f"checkpoint did not load. gsnet reads the license from {where}; it must be "
+                "issued for this machine's feature ID")
         self.detector = detector
 
     def __call__(self, points: np.ndarray, colors: np.ndarray | None,

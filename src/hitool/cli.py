@@ -1,10 +1,12 @@
-"""Command line: ``hitool serve | mcp | up | list``.
+"""Command line: ``hitool serve | mcp | up | list | install | fetch | status``.
 
 - ``serve``: run one worker (normally started by ``up``).
 - ``mcp``: run the MCP gateway against running workers (needs the ``gateway`` extra).
 - ``up``: start the workers of a profile (or one tool with ``--tool``), wait until they
   are healthy, then the gateway.
 - ``list``: show the tools, profiles and registered families of a config.
+- ``install`` / ``fetch`` / ``status``: set up model environments, upstream sources and
+  weights from ``envs/<env>/hitool-env.toml`` (see :mod:`hitool.install`).
 """
 
 from __future__ import annotations
@@ -59,7 +61,34 @@ def build_parser() -> argparse.ArgumentParser:
 
     p = sub.add_parser("list", help="list tools, profiles and families")
     p.add_argument("--config", required=True)
+
+    p = sub.add_parser("install", help="install model environments, sources and weights "
+                                       "(needs the install extra)")
+    _add_install_names(p)
+    p.add_argument("--env", choices=("uv", "conda"), default="uv",
+                   help="environment kind (default uv)")
+    p.add_argument("--no-weights", action="store_true", help="skip the weight downloads")
+    p.add_argument("--config", default=None,
+                   help="tools.yaml: resolve its tool names by family, print project paths "
+                        "relative to it")
+
+    p = sub.add_parser("fetch", help="download only the sources and weights")
+    _add_install_names(p)
+
+    p = sub.add_parser("status", help="show what is installed for each environment")
+    p.add_argument("names", nargs="*", metavar="TOOL", help="tools or environments (default all)")
+    p.add_argument("--home", default=None, help="install root (default $HITOOL_HOME or "
+                                                "~/.cache/hitool)")
     return parser
+
+
+def _add_install_names(p: argparse.ArgumentParser) -> None:
+    p.add_argument("names", nargs="*", metavar="TOOL",
+                   help="tool or environment names (detect_grasps: name the backend env, "
+                        "anygrasp / contact_graspnet / graspgenx)")
+    p.add_argument("--all", action="store_true", help="every environment")
+    p.add_argument("--home", default=None, help="install root (default $HITOOL_HOME or "
+                                                "~/.cache/hitool)")
 
 
 def _add_gateway_address(p: argparse.ArgumentParser) -> None:
@@ -73,6 +102,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     logging.basicConfig(level=logging.INFO, stream=sys.stderr,
                         format="%(asctime)s %(name)s %(levelname)s %(message)s")
+    if args.command in ("install", "fetch", "status"):
+        return cmd_install(args)
     try:
         return {"serve": cmd_serve, "mcp": cmd_mcp, "up": cmd_up, "list": cmd_list}[
             args.command](args)
@@ -201,6 +232,31 @@ def cmd_list(args: argparse.Namespace) -> int:
         print(f"  {name}: {', '.join(names)}")
     print("families: " + ", ".join(list_families()))
     return 0
+
+
+def cmd_install(args: argparse.Namespace) -> int:
+    """``install`` / ``fetch`` / ``status``; see :mod:`hitool.install`."""
+    from hitool import install as inst
+
+    try:
+        home = inst.home_dir(args.home)
+        manifests = inst.all_manifests()
+        if args.command == "status":
+            picked = inst.resolve(args.names, manifests) if args.names else manifests
+            return inst.status(picked, home)
+        config_tools, config_dir = None, None
+        if getattr(args, "config", None):
+            cfg = load_config(args.config)
+            config_tools = {t.name: t.family for t in cfg.tools}
+            config_dir = Path(args.config).resolve().parent
+        picked = inst.resolve(args.names, manifests, all_=args.all, config_tools=config_tools)
+        if args.command == "fetch":
+            return inst.fetch(picked, home)
+        return inst.install(picked, home, kind=args.env, weights=not args.no_weights,
+                            config_dir=config_dir)
+    except (inst.InstallError, ConfigError, OSError) as exc:
+        print(f"hitool {args.command}: {exc}", file=sys.stderr)
+        return 1
 
 
 if __name__ == "__main__":

@@ -1,0 +1,41 @@
+# Environment for the `segment` and `segment_points` tools (SAM3, facebookresearch/sam3).
+# The worker runs as `uv run --frozen --project envs/sam3 python -m hitool serve ...`,
+# so hiTool itself is installed here as an editable path dependency.
+#
+#   uv sync --frozen --project envs/sam3
+[project]
+name = "hitool-env-sam3"
+version = "0.0.1"
+description = "Python environment for the hiTool segment / segment_points workers (SAM3)."
+requires-python = "==3.12.*"
+dependencies = [
+    "hitool",
+    # facebookresearch/sam3, pinned to a full commit; it pins numpy<2 itself.
+    "sam3 @ git+https://github.com/facebookresearch/sam3.git@31cb7e624e4fe95301b1be1d4e809111593d2e45",
+    "torch==2.10.0",
+    "torchvision==0.25.0",
+    "numpy==1.26.4",
+    # sam3.model_builder imports pkg_resources, which setuptools 81 removed.
+    "setuptools==80.10.2",
+    # imported by sam3 on the model-building path but not declared by it.
+    "timm==1.0.31",
+    "einops==0.8.2",
+    "psutil==7.2.2",
+    "pycocotools==2.0.11",
+    "pillow",
+]
+
+[tool.uv]
+package = false
+# the cu128 torch wheels are Linux x86_64 only.
+environments = ["sys_platform == 'linux' and platform_machine == 'x86_64'"]
+
+[tool.uv.sources]
+hitool = { path = "../..", editable = true }
+torch = { index = "pytorch-cu128" }
+torchvision = { index = "pytorch-cu128" }
+
+[[tool.uv.index]]
+name = "pytorch-cu128"
+url = "https://download.pytorch.org/whl/cu128"
+explicit = true

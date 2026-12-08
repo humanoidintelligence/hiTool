@@ -1,0 +1,21 @@
+name = "molmopoint"
+tools = ["point_image"]
+families = ["molmopoint"]
+python = "3.11"
+gpu = true
+
+# The model code ships with the weights (trust_remote_code), so there is no [[sources]].
+[[weights]]
+name = "MolmoPoint-8B"
+repo_id = "allenai/MolmoPoint-8B"
+repo_type = "model"
+revision = "188130f961c8e0888a34e11121a1423c461a01ba"
+gated = false
+license = "Apache-2.0"
+notice = """allenai/MolmoPoint-8B (about 35 GB) is licensed under Apache 2.0. Per the model card it is \
+intended for research and educational use in accordance with Ai2's Responsible Use Guidelines, \
+and it was trained on third-party datasets that are subject to academic and non-commercial \
+research use only. Check those terms before commercial use."""
+
+[args]
+model_id = "{weights:MolmoPoint-8B}"
