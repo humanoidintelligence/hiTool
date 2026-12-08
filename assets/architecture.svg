@@ -1,0 +1,165 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="920" viewBox="0 0 1200 920">
+<!-- hiTool architecture. Editable source for assets/architecture.png.
+     Render with headless google-chrome screenshot: device scale factor 2, window 1200x1000,
+     then crop the screenshot to 2400x1806 with PIL. Keep it in sync with the tools in README.md. -->
+<style>
+  text{font-family:-apple-system,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif}
+  .h{font-size:17px;font-weight:700;fill:#16232a}
+  .b{font-size:13px;font-weight:700;fill:#16232a}
+  .t{font-size:12.5px;fill:#16232a}
+  .s{font-size:11px;fill:#5a6b72}
+  .m{font-size:11px;fill:#1976d2;font-family:'SFMono-Regular',Menlo,Consolas,monospace}
+  .pL{font-size:14px;font-weight:700;fill:#8e44ad}
+  .yL{font-size:14px;font-weight:700;fill:#1f6fa8}
+  .gL{font-size:14px;font-weight:700;fill:#3f8c43}
+  .ln{stroke:#5a6b72;stroke-width:1.6;fill:none}
+  .lnd{stroke:#5a6b72;stroke-width:1.4;fill:none;stroke-dasharray:5 4}
+</style>
+<defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#5a6b72"/></marker></defs>
+<rect width="1200" height="920" fill="#f4f7f7"/>
+
+<!-- MCP clients -->
+<rect x="380" y="28" width="320" height="66" rx="6" fill="#FBEBD0" stroke="#d79a3e" stroke-width="1.6"/>
+<text x="540" y="54" text-anchor="middle" class="b">MCP clients</text>
+<text x="540" y="76" text-anchor="middle" class="s">hiAgent · hiOS · Claude Code · any MCP client</text>
+
+<!-- Execution, outside hiTool -->
+<rect x="908" y="28" width="268" height="66" rx="6" fill="#ffffff" stroke="#b9c6ca" stroke-width="1.6"/>
+<text x="1042" y="50" text-anchor="middle" class="b">Execution — outside hiTool</text>
+<text x="1042" y="68" text-anchor="middle" class="s">hiRobot · hiWBC layer · IK (mink_ik)</text>
+<text x="1042" y="84" text-anchor="middle" class="s">hiTool never moves the robot</text>
+
+<!-- clients -> execution (caller executes plans) -->
+<path d="M700 61H906" class="lnd" marker-end="url(#ah)"/>
+<text x="803" y="53" text-anchor="middle" class="s">plans; the caller executes</text>
+
+<!-- clients -> gateway -->
+<path d="M540 94V148" class="ln" marker-end="url(#ah)"/>
+<text x="552" y="126" class="m">MCP: stdio / streamable HTTP</text>
+<!-- hiTool scope -->
+<rect x="24" y="150" width="1152" height="746" rx="10" fill="none" stroke="#9fb0b5" stroke-width="1.6" stroke-dasharray="7 5"/>
+<text x="44" y="174" class="h">hiTool</text>
+<text x="112" y="174" class="s">MCP tools only · read-only</text>
+
+<!-- gateway -->
+<rect x="300" y="150" width="480" height="92" rx="6" fill="#DDF0F2" stroke="#2a8f99" stroke-width="1.6"/>
+<text x="540" y="176" text-anchor="middle" class="b">gateway — the one MCP server</text>
+<text x="540" y="197" text-anchor="middle" class="s">no model dependencies · routes calls · formats results</text>
+<text x="540" y="214" text-anchor="middle" class="s">saves large arrays to files · readOnlyHint on every tool</text>
+<text x="540" y="231" text-anchor="middle" class="s">hitool[gateway]: mcp, uvicorn</text>
+
+<!-- gateway -> workers -->
+<path d="M430 242V300H250V318" class="ln" marker-end="url(#ah)"/>
+<path d="M650 242V300H900V318" class="ln" marker-end="url(#ah)"/>
+<path d="M430 300H650M576 300V634" class="ln" marker-end="url(#ah)"/>
+<text x="300" y="292" class="s">internal HTTP + msgpack arrays (no pickle): /health, /metadata, /run</text>
+
+<!-- single-tool MCP note -->
+<rect x="820" y="148" width="332" height="130" rx="6" fill="#ffffff" stroke="#b9c6ca" stroke-width="1.4" stroke-dasharray="5 4"/>
+<text x="986" y="167" text-anchor="middle" class="b">one MCP per profile, or one per tool</text>
+<text x="986" y="185" text-anchor="middle" class="s">hitool up --profile P → the tools of P as one server</text>
+<text x="986" y="200" text-anchor="middle" class="s">hitool up --tool NAME → just that tool, named for it</text>
+<text x="986" y="215" text-anchor="middle" class="s">both can run side by side · no --profile → default</text>
+<line x1="836" y1="224" x2="1136" y2="224" stroke="#dde4e6" stroke-width="1"/>
+<text x="986" y="239" text-anchor="middle" class="s">profile = a named set of tools in tools.yaml</text>
+<text x="986" y="255" text-anchor="middle" class="m">default: [echo, plan_path, frontiers, …]</text>
+<text x="986" y="270" text-anchor="middle" class="m">grasping: [segment, detect_grasps]</text>
+
+<!-- Perception column -->
+<rect x="44" y="318" width="520" height="300" rx="8" fill="#F3E8F8" stroke="#8e44ad" stroke-width="1.6" stroke-dasharray="6 5"/>
+<text x="64" y="344" class="pL">Perception</text>
+<text x="168" y="344" class="s">what is in the scene</text>
+
+<rect x="60" y="358" width="488" height="48" rx="5" fill="#ffffff" stroke="#9aa7ac" stroke-width="1.4"/>
+<text x="76" y="378" class="b">worker · one model, one environment</text>
+<text x="76" y="396" class="s">families/&lt;tool&gt;.py: load() / run(**inputs); heavy deps imported in load()</text>
+
+<rect x="60" y="414" width="236" height="44" rx="5" fill="#ffffff" stroke="#9aa7ac" stroke-width="1.4"/>
+<text x="178" y="432" text-anchor="middle" class="b">segment (SAM3)</text>
+<text x="178" y="449" text-anchor="middle" class="s">text prompt → masks, scores, boxes</text>
+
+<rect x="312" y="414" width="236" height="44" rx="5" fill="#ffffff" stroke="#9aa7ac" stroke-width="1.4"/>
+<text x="430" y="432" text-anchor="middle" class="b">segment_points (SAM3)</text>
+<text x="430" y="449" text-anchor="middle" class="s">pixel points or a box → masks, scores</text>
+
+<rect x="60" y="466" width="236" height="44" rx="5" fill="#ffffff" stroke="#9aa7ac" stroke-width="1.4"/>
+<text x="178" y="484" text-anchor="middle" class="b">detect (Grounding DINO)</text>
+<text x="178" y="501" text-anchor="middle" class="s">text labels → boxes, scores, labels</text>
+
+<rect x="312" y="466" width="236" height="44" rx="5" fill="#ffffff" stroke="#9aa7ac" stroke-width="1.4"/>
+<text x="430" y="484" text-anchor="middle" class="b">estimate_depth (MoGe-2)</text>
+<text x="430" y="501" text-anchor="middle" class="s">one RGB image → metric depth, K</text>
+
+<rect x="60" y="518" width="236" height="44" rx="5" fill="#ffffff" stroke="#9aa7ac" stroke-width="1.4"/>
+<text x="178" y="536" text-anchor="middle" class="b">point_image (MolmoPoint-8B)</text>
+<text x="178" y="553" text-anchor="middle" class="s">text → pixel points on each match</text>
+
+<rect x="312" y="518" width="236" height="44" rx="5" fill="#ffffff" stroke="#9aa7ac" stroke-width="1.4"/>
+<text x="430" y="536" text-anchor="middle" class="b">echo</text>
+<text x="430" y="553" text-anchor="middle" class="s">GPU-free stand-in used by the tests</text>
+
+<rect x="60" y="570" width="488" height="32" rx="5" fill="#ffffff" stroke="#b9c6ca" stroke-width="1.4" stroke-dasharray="5 4"/>
+<text x="304" y="590" text-anchor="middle" class="s">later: object pose estimation · not decided: CLIP image embeddings</text>
+
+<!-- Planning column -->
+<rect x="588" y="318" width="564" height="300" rx="8" fill="#E4F3E5" stroke="#3f8c43" stroke-width="1.6" stroke-dasharray="6 5"/>
+<text x="608" y="344" class="gL">Planning</text>
+<text x="700" y="344" class="s">outputs only — never executes</text>
+
+<rect x="604" y="358" width="532" height="48" rx="5" fill="#ffffff" stroke="#9aa7ac" stroke-width="1.4"/>
+<text x="620" y="378" class="b">worker · one model, one environment</text>
+<text x="620" y="396" class="s">failures return a typed result (ok=False + error code), never raise</text>
+
+<rect x="604" y="414" width="532" height="44" rx="5" fill="#ffffff" stroke="#9aa7ac" stroke-width="1.4"/>
+<text x="870" y="432" text-anchor="middle" class="b">detect_grasps · 6-DoF grasp candidates</text>
+<text x="870" y="449" text-anchor="middle" class="s">three backends, one output schema: AnyGrasp · Contact-GraspNet · GraspGenX</text>
+
+<rect x="604" y="466" width="170" height="44" rx="5" fill="#ffffff" stroke="#9aa7ac" stroke-width="1.4"/>
+<text x="689" y="484" text-anchor="middle" class="b">predict_placement</text>
+<text x="689" y="501" text-anchor="middle" class="s">AnyPlace · placement poses</text>
+
+<rect x="785" y="466" width="170" height="44" rx="5" fill="#ffffff" stroke="#9aa7ac" stroke-width="1.4"/>
+<text x="870" y="484" text-anchor="middle" class="b">plan_path · frontiers</text>
+<text x="870" y="501" text-anchor="middle" class="s">A* on a grid · CPU, numpy</text>
+
+<rect x="966" y="466" width="170" height="44" rx="5" fill="#ffffff" stroke="#b9c6ca" stroke-width="1.4" stroke-dasharray="5 4"/>
+<text x="1051" y="484" text-anchor="middle" class="b">trajectories</text>
+<text x="1051" y="501" text-anchor="middle" class="s">cuRobo-style — later</text>
+
+<rect x="604" y="518" width="532" height="84" rx="5" fill="#ffffff" stroke="#9aa7ac" stroke-width="1.4"/>
+<text x="870" y="538" text-anchor="middle" class="b">one spec per tool</text>
+<text x="870" y="557" text-anchor="middle" class="s">name · category · input / output schema (dtype, shape, frames)</text>
+<text x="870" y="574" text-anchor="middle" class="s">generates the MCP tool list · outputSchema on every tool</text>
+<text x="870" y="591" text-anchor="middle" class="s">tools.yaml declares env, device auto, gpu_memory_mb, profiles</text>
+
+<!-- Geometry row -->
+<rect x="44" y="636" width="1108" height="172" rx="8" fill="#E3EEF8" stroke="#1f6fa8" stroke-width="1.6" stroke-dasharray="6 5"/>
+<text x="64" y="662" class="yL">Geometry</text>
+<text x="146" y="662" class="s">pixels ↔ 3D · numpy, CPU, no model · shared module geometry.py</text>
+
+<rect x="60" y="676" width="344" height="44" rx="5" fill="#ffffff" stroke="#9aa7ac" stroke-width="1.4"/>
+<text x="232" y="694" text-anchor="middle" class="b">back_project</text>
+<text x="232" y="711" text-anchor="middle" class="s">pixels + depth, or pixels ∩ a plane → 3D points</text>
+
+<rect x="416" y="676" width="300" height="44" rx="5" fill="#ffffff" stroke="#9aa7ac" stroke-width="1.4"/>
+<text x="566" y="694" text-anchor="middle" class="b">project_points</text>
+<text x="566" y="711" text-anchor="middle" class="s">3D points → pixels</text>
+
+<rect x="728" y="676" width="408" height="44" rx="5" fill="#ffffff" stroke="#9aa7ac" stroke-width="1.4"/>
+<text x="932" y="694" text-anchor="middle" class="b">measure_mask</text>
+<text x="932" y="711" text-anchor="middle" class="s">mask + depth → point cloud, centroid, axis-aligned + oriented box</text>
+
+<rect x="60" y="728" width="788" height="64" rx="5" fill="#ffffff" stroke="#9aa7ac" stroke-width="1.4"/>
+<text x="454" y="747" text-anchor="middle" class="b">camera convention · OpenCV optical frame (x right, y down, z forward)</text>
+<text x="454" y="765" text-anchor="middle" class="s">K + optional distortion: brown_conrady / plumb_bob · inverse_brown_conrady · kannala_brandt</text>
+<text x="454" y="782" text-anchor="middle" class="s">camera_pose [x, y, z, qx, qy, qz, qw] from the caller; without it, results are in the camera frame</text>
+
+<rect x="860" y="728" width="276" height="64" rx="5" fill="#ffffff" stroke="#b9c6ca" stroke-width="1.4" stroke-dasharray="5 4"/>
+<text x="998" y="756" text-anchor="middle" class="s">later: multi-view triangulation</text>
+<text x="998" y="773" text-anchor="middle" class="s">· visual hull</text>
+
+<!-- bottom bar -->
+<rect x="44" y="826" width="1108" height="52" rx="6" fill="#eef3f4" stroke="#9fb0b5" stroke-width="1.4"/>
+<text x="598" y="850" text-anchor="middle" class="t">Files pass between tools through the agent, by path. hitool up picks a profile, assigns GPUs by free memory,</text>
+<text x="598" y="868" text-anchor="middle" class="t">starts one worker per tool, waits for /health, then starts the gateway. hiTool imports neither hiAgent nor hiRobot.</text>
+</svg>

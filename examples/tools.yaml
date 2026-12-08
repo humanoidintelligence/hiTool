@@ -1,0 +1,155 @@
+# hiTool config: tools, how each one runs, profiles, and the gateway.
+#
+#   hitool list --config examples/tools.yaml
+#   hitool up   --config examples/tools.yaml            # workers, then the MCP gateway
+#   hitool up   --config examples/tools.yaml --profile grasping
+
+tools:
+  # A stand-in tool: returns its input. Needs no GPU, weights or network.
+  - name: echo
+    family: echo
+    args: {inline_max: 16}      # arrays with more elements are saved as .npy files
+
+  # Real tools run in their own Python environment so their dependencies do not clash.
+  # Use `python:` for an existing interpreter, or `project:` for a uv project directory
+  # (started with `uv run --frozen --project <dir>`).
+  #
+  # Open-vocabulary instance segmentation from a text prompt (SAM3). Needs the sam3 package
+  # in its own interpreter (sam3 pins numpy<2); point `python:` at that environment. The
+  # weights (~3.45 GB) are downloaded from the Hugging Face hub on first start (needs gated
+  # access to facebook/sam3) unless args.checkpoint is a local sam3.pt.
+  # - name: segment
+  #   family: sam3
+  #   python: /path/to/sam3-env/bin/python
+  #   device: auto               # pick the GPU with the most free memory that fits
+  #   gpu_memory_mb: 7000
+  #   max_concurrency: 1
+  #   args: {checkpoint: /path/to/sam3.pt}   # optional; omit to download from the HF hub
+  #
+  # Segment one object from pixel points on it (SAM3 point prompts). Same interpreter,
+  # weights and checkpoint as segment; the model also loads SAM3's interactive head.
+  # - name: segment_points
+  #   family: sam3_points
+  #   python: /path/to/sam3-env/bin/python
+  #   device: auto
+  #   gpu_memory_mb: 6000
+  #   max_concurrency: 1
+  #   args: {checkpoint: /path/to/sam3.pt}   # optional; omit to download from the HF hub
+  #
+  # Open-vocabulary 2D detection (Grounding DINO via HF transformers). Its environment is
+  # the uv project in envs/detect (`uv sync --project envs/detect` once); the weights are
+  # downloaded from the Hugging Face hub on first start unless model_id is a local directory.
+  # - name: detect
+  #   family: detect
+  #   project: ../envs/detect    # relative to this file
+  #   device: auto
+  #   gpu_memory_mb: 3000
+  #   args: {model_id: IDEA-Research/grounding-dino-tiny}
+  #
+  # 6-DoF grasp pose candidates from a depth image (AnyGrasp). Runs in the AnyGrasp SDK's
+  # conda env (torch cu121 + MinkowskiEngine + the gsnet extension), so point `python:` at
+  # that interpreter. gsnet.so and the license/ directory are found relative to the worker's
+  # working directory, so start it from a directory holding both. checkpoint is
+  # checkpoint_detection.tar (required). Needs a GPU.
+  # - name: detect_grasps
+  #   family: anygrasp
+  #   python: /path/to/anygrasp-env/bin/python
+  #   device: auto
+  #   gpu_memory_mb: 6000
+  #   args: {checkpoint: ../weights/anygrasp/checkpoint_detection.tar}   # relative to this file
+  #
+  # Pixel points for a thing named in text, optionally given a reference image (MolmoPoint-8B
+  # via HF transformers 4.57.1, torch >= 2.6). Needs ~18 GB of GPU memory in bfloat16.
+  # model_id is a local snapshot directory (local_files_only is the default).
+  # - name: point_image
+  #   family: molmopoint
+  #   python: /path/to/molmopoint-env/bin/python
+  #   device: auto
+  #   gpu_memory_mb: 19000
+  #   args: {model_id: /path/to/MolmoPoint-8B}
+  #
+  # Candidate 6-DoF placement poses for an object (AnyPlace multitask model, torch 1.13 cu117).
+  # source_dir is the anyplace/ package directory of an ac-rad/anyplace checkout (configs);
+  # checkpoint is the multitask model.pth from the yuchiallanzhao/anyplace HF dataset.
+  # - name: predict_placement
+  #   family: anyplace
+  #   python: /path/to/anyplace-env/bin/python
+  #   device: auto
+  #   gpu_memory_mb: 2000
+  #   args:
+  #     source_dir: /path/to/anyplace/anyplace
+  #     checkpoint: /path/to/anyplace_ckpts/anyplace_multitask/model.pth
+  #
+  # The same detect_grasps contract with Contact-GraspNet (PyTorch port, Franka Panda gripper)
+  # instead of AnyGrasp: use one or the other under the name detect_grasps. Runs in its own
+  # env with torch; root is the contact_graspnet_pytorch checkout, whose bundled checkpoint
+  # is used. Non-commercial research/evaluation license. Needs a GPU.
+  # - name: detect_grasps
+  #   family: contact_graspnet
+  #   python: /path/to/contact_graspnet-env/bin/python
+  #   device: auto
+  #   gpu_memory_mb: 3000
+  #   args: {root: /path/to/contact_graspnet_pytorch}
+  #
+  # The same detect_grasps contract with GraspGenX (NVlabs, cross-embodiment): one model for
+  # 26 grippers, picked with args.gripper. Needs an object mask for good results and a world-up
+  # direction (args.up, or the per-call `up` input). Runs in its own env with torch + the
+  # GraspGenX checkout (args.root, not pip-installed); checkpoint_dir holds gen/ and dis/
+  # (HF adithyamurali/GraspGenXModel, release/), gripper_dir the gripper_descriptions dataset.
+  # Code Apache-2.0, weights NVIDIA Open Model License. Needs a GPU.
+  # - name: detect_grasps
+  #   family: graspgenx
+  #   python: /path/to/graspgenx-env/bin/python
+  #   device: auto
+  #   gpu_memory_mb: 4000
+  #   args:
+  #     root: /path/to/GraspGenX
+  #     checkpoint_dir: /path/to/GraspGenXModel/release
+  #     gripper_dir: /path/to/gripper_descriptions
+  #     gripper: franka_panda
+  #     up: [0, -1, 0]         # world-up in the camera frame; [0, 0, -1] for a top-down camera
+  #
+  # Monocular metric depth from one RGB image (MoGe-2, MIT). Runs in its own conda env with
+  # torch + the moge package; the weights (~1.3 GB, Ruicheng/moge-2-vitl-normal) are
+  # downloaded from the Hugging Face hub on first start unless model_id is a local model.pt.
+  # - name: estimate_depth
+  #   family: moge
+  #   python: /path/to/moge-env/bin/python
+  #   device: auto
+  #   gpu_memory_mb: 4000
+  #   args: {model_id: Ruicheng/moge-2-vitl-normal}   # or /path/to/model.pt
+  #
+  # CPU only, needs just numpy: grid A* over a map_server .yaml + .pgm, no GPU or weights.
+  # No `python:` means the worker uses the same interpreter as `hitool up`.
+  - name: plan_path
+    family: plan_path
+    device: cpu
+
+  # CPU only, numpy: exploration points on the boundary between free and unknown space of
+  # the same kind of grid. Points are standable and (given from_pos) reachable by plan_path.
+  - name: frontiers
+    family: frontiers
+    device: cpu
+
+  # CPU only, numpy: camera geometry between pixels and 3D points (no model, no weights).
+  # back_project: pixels + depth (or a plane) -> points; project_points: points -> pixels;
+  # measure_mask: a mask + depth -> point cloud, centroid and 3D boxes.
+  - name: back_project
+    family: back_project
+    device: cpu
+  - name: project_points
+    family: project_points
+    device: cpu
+  - name: measure_mask
+    family: measure_mask
+    device: cpu
+
+profiles:
+  default: [echo, plan_path, frontiers, back_project, project_points, measure_mask]
+  # grasping: [segment, segment_points, detect, detect_grasps]
+
+gateway:
+  transport: stdio               # or http (serves http://<host>:<port>/mcp)
+  host: 127.0.0.1
+  port: 8765
+  output_dir: ./outputs          # large arrays and logs go here

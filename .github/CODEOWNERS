@@ -1,0 +1,22 @@
+# Who reviews changes to each part of hiTool. GitHub requests a review from the
+# owners of every path a pull request touches; the last matching line wins.
+#
+# When you add or take over a tool family, add your handle to its line here.
+
+# Default: the framework (config, spec, result, protocol, gateway, worker), docs, CI.
+*                                       @artpli
+
+# The core contracts every tool depends on.
+/src/hitool/spec.py                     @artpli
+/src/hitool/result.py                   @artpli
+/src/hitool/protocol.py                 @artpli
+/src/hitool/config.py                   @artpli
+/src/hitool/gateway/                    @artpli
+/src/hitool/serving/                    @artpli
+
+# Tool families, one line per model.
+/src/hitool/families/echo.py            @artpli
+/src/hitool/families/plan_path.py       @artpli
+/src/hitool/families/frontiers.py       @artpli
+/src/hitool/families/sam3.py            @artpli
+/src/hitool/families/detect.py          @artpli
