@@ -27,7 +27,13 @@ dependencies = ["numpy", "pyyaml", "msgpack", "pillow"]
 [project.optional-dependencies]
 gateway = ["mcp>=2.3", "uvicorn"]
 install = ["huggingface_hub>=0.23", "tomli>=1.1; python_version<'3.11'"]
-dev = ["pytest>=7.0", "ruff>=0.4", "mcp>=2.3", "uvicorn"]
+# mcp 2.x needs Python 3.10+; on 3.9 the gateway tests skip and the core (workers) is still tested.
+dev = [
+    "pytest>=7.0",
+    "ruff>=0.4",
+    "mcp>=2.3; python_version >= '3.10'",
+    "uvicorn; python_version >= '3.10'",
+]
 
 [project.scripts]
 hitool = "hitool.cli:main"
@@ -42,6 +48,7 @@ where = ["src"]
 [tool.ruff]
 line-length = 100
 target-version = "py39"
+extend-exclude = ["scratch", "references"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

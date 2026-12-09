@@ -26,13 +26,17 @@ jobs:
       - run: ruff check .
 
   test:
-    name: test (py${{ matrix.python }})
-    runs-on: ubuntu-latest
+    name: test (py${{ matrix.python }}, ${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
         # Core install only; model backends are optional extras and tests use stand-ins.
-        python: ["3.9", "3.10", "3.11", "3.12", "3.13"]
+        # setup-python has no 3.9 build for ubuntu-latest (26.04), so 3.9 runs on 24.04.
+        python: ["3.10", "3.11", "3.12", "3.13"]
+        os: [ubuntu-latest]
+        include:
+          - {python: "3.9", os: ubuntu-24.04}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
