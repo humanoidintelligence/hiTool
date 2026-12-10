@@ -27,7 +27,7 @@ it (`pytest.importorskip`).
 | New environment for a tool | An `envs/<env>/` directory with a `hitool-env.toml` manifest (pinned sources and weights, the tool `args`), a locked uv project and a conda `environment.yml`, so `hitool install <env>` builds it; document the weights and their license | Shared code |
 | Core (`spec.py`, `result.py`, `protocol.py`, `config.py`, the gateway, the worker) | Open an issue first. Every tool depends on these | |
 
-The README's [Add a tool](README.md#add-a-tool) has the short version. In full:
+[Add a tool](docs/add_a_tool.md) has the short version. In full:
 
 - A family subclasses `hitool.families.base.Family`, is registered by name with
   `@register("<family>")`, and exposes a `spec` (a `ToolSpec`), `load()` and

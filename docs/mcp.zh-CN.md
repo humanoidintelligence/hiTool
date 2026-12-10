@@ -52,6 +52,12 @@ hitool up --config examples/tools.yaml --tool plan_path --transport http --port 
 claude mcp add --transport http plan_path http://127.0.0.1:8766/mcp
 ```
 
+### 手动分别启动各部件
+
+`hitool serve` 只跑一个 worker，`hitool mcp` 只跑 gateway，适合 worker 已经起好的情况。
+`hitool mcp --worker NAME=URL` 让 gateway 指向指定的 worker，`--name` 设置 MCP server 名字
+（`up --tool` 会替你做这件事）。
+
 ### 其他客户端
 
 任何 MCP 客户端都可以。对于自己启动 server 的客户端，给它命令 `hitool up --config <绝对路径>`

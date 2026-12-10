@@ -8,7 +8,7 @@
 
 [OpenMOSS Group](https://openmoss.ai) / [Shanghai Innovation Institute](https://www.sii.edu.cn/) / [Fudan University](https://www.fudan.edu.cn/en/)
 
-[English](./README.md) | **简体中文** · **文档：** [API 参考](docs/api.zh-CN.md) · [工具](docs/tools.zh-CN.md) · [MCP](docs/mcp.zh-CN.md) · [更新日志](CHANGELOG.zh-CN.md) · [贡献指南](CONTRIBUTING.md)
+[English](./README.md) | **简体中文** · **文档：** [快速上手](docs/getting_started.zh-CN.md) · [工具](docs/tools.zh-CN.md) · [架构](docs/architecture.zh-CN.md) · [API 参考](docs/api.zh-CN.md) · [MCP](docs/mcp.zh-CN.md) · [更新日志](CHANGELOG.zh-CN.md) · [贡献指南](CONTRIBUTING.md)
 
 **配套项目：** [hiRobot](https://github.com/humanoidintelligence/hiRobot) · [hiWBC](https://github.com/humanoidintelligence/hiWBC) · [hiVLA](https://github.com/humanoidintelligence/hiVLA) · [hiAgent](https://github.com/humanoidintelligence/hiAgent)
 
@@ -23,6 +23,8 @@
 
 </div>
 
+<!-- toc -->
+
 <details>
 <summary><b>目录</b></summary>
 
@@ -31,43 +33,34 @@
 - [仓库结构](#仓库结构)
 - [支持的工具](#支持的工具)
 - [快速开始](#快速开始)
-  - [配置](#配置)
-  - [安装模型环境](#安装模型环境)
-  - [启动 gateway](#启动-gateway)
-  - [把单个工具作为独立 MCP](#把单个工具作为独立-mcp)
-  - [手动分别启动各部件](#手动分别启动各部件)
-- [添加一个工具](#添加一个工具)
-  - [开发](#开发)
+- [下一步](#下一步)
 - [联系](#联系)
 - [引用](#引用)
 - [许可](#许可)
 
 </details>
 
+<!-- /toc -->
+
 ## 简介
 
 hiTool 把机器人用的感知和规划模型（SAM3 分割、Grounding DINO 检测、MoGe-2 深度、
 AnyGrasp / Contact-GraspNet / GraspGenX 抓取候选、AnyPlace 放置、栅格路径规划）放到同一个
-接口后面：面向 agent 的 MCP 工具，用一个 YAML 文件配置。它遵循经典的感知、规划、执行三分法，
-覆盖前两类。几何工具（像素和 3D 点互换、测量 mask 里的物体）用纯 numpy 把两者接起来。
-hiTool 只读，从不移动机器人。
+接口后面：面向 agent 的 MCP 工具，用一个 YAML 文件配置。几何工具（像素和 3D 点互换、测量
+mask 里的物体）用纯 numpy 把两者接起来。hiTool 只读，从不移动机器人。
 
-这套设计带来的好处：
-
-- **各种工具统一在一起，一键启动。** `hitool up --config tools.yaml` 把每个工具在各自的环境里
-  拉起来，放到同一个 MCP server 后面。agent（hiAgent、Claude Code 或任何 MCP 客户端）
-  连上这个 server 就能用所有工具，不用关心每个模型怎么装、怎么接。
-- **单个工具或全部工具，都可以作为一个 MCP server。** `hitool up` 把某个 profile 的全部工具
-  作为一个 server；`hitool up --tool NAME` 只把该工具作为一个以它命名的 server。两者可以并存，
-  所以每个工具都能放在合适的地方：重模型放在 GPU 机器上，CPU 工具放在 agent 旁边。
-- **遵守 MCP 工具的规范，工具之间不传数据。** 每个工具都是只读查询，返回结果，从不调用别的工具。
-  数据都经过 agent：`segment` 存下 mask 并作为 MCP 资源返回（一个 `resource_link`，用
-  `resources/read` 读取，另附本机路径），agent 再把 mask 以路径或 base64 `.npy` 传给 `detect_grasps`。
-  把几个工具串成流程是 agent 的事，写成 agent 那边的 skill。
-
-hiTool 既不 import hiAgent 也不 import hiRobot。调用方把输入作为工具参数传入：图像、深度
-（米，已配准到彩色图，无读数处为 0）和 3x3 内参 `K`；路径规划则传占据栅格。执行在 hiTool
-之外：规划工具返回抓取和放置位姿候选或路点，由调用方经 hiRobot 及其控制层去执行。
+- **一个接口，多种模型**：每个工具都是标准的 MCP 工具，输入输出 schema 由它的 spec 生成；
+  同一工具的几个后端输出 schema 相同。
+- **一条命令启动全部工具**：`hitool up --config tools.yaml` 把每个工具在各自的环境里拉起来，
+  放到同一个 MCP server 后面；`--tool NAME` 只把一个工具单独作为 server。
+- **原生 Agent 友好**：每个工具都是只读查询，Claude Code 这样的 agent 调用时无需确认提示。
+  大数组作为 MCP 资源返回。
+- **与机器人解耦**：hiTool 既不 import hiAgent 也不 import hiRobot。调用方传入图像、深度和
+  内参，再把返回的位姿或路点交给 hiRobot 执行。
+- **文档详细**：每个工具的输入、输出、错误和环境，以及它下载的每份权重的 license，都写在
+  [工具](docs/tools.zh-CN.md)里。
+- **解耦合与层次化设计**：一个工具就是一个 `family` 文件；每个模型在自己的 worker 和环境里
+  运行，环境由 `hitool install` 搭建；gateway 只路由调用，从不 import 模型。
 
 > [!NOTE]
 > **状态 — 早期。** 框架已端到端跑通：YAML 配置、每个工具一个 worker 进程、MCP gateway
@@ -81,8 +74,7 @@ hiTool 既不 import hiAgent 也不 import hiRobot。调用方把输入作为工
 
 agent 只连 gateway，gateway 把每个调用路由给拥有该工具的 worker。每个 worker 在自己的环境里
 跑一个工具，工具代码（模型工具即推理代码）放在 `family` 里。工具分感知、规划和几何三类（几何是纯 numpy，不加载模型）；
-执行在 hiTool 之外。图的源文件是
-[assets/architecture.svg](assets/architecture.svg)，设计变化时用 headless Chrome 重新渲染。
+执行在 hiTool 之外。设计、图的源文件和仓库目录树见[架构](docs/architecture.zh-CN.md)。
 
 ## 仓库结构
 
@@ -125,7 +117,7 @@ hiTool/
 │   └── outputs/             # 存下的数组和 worker 日志（内容被 gitignore）
 ├── envs/<env>/              # 每个环境的清单、uv 项目和 conda environment.yml
 ├── assets/                  # README 图片；architecture.svg 是架构图源文件
-├── docs/                    # API 参考、工具、MCP（英文和中文）
+├── docs/                    # 快速上手、工具、架构、API、MCP、添加工具（英文和中文）
 └── tests/                   # pytest 套件；模型后端用假实现，无需 GPU、权重或网络
 ```
 
@@ -164,109 +156,8 @@ pip install -e '.[gateway]'      # gateway 这个 extra：mcp、uvicorn
 hitool list --config examples/tools.yaml     # 工具、profile、family
 ```
 
-### 配置
-
-一个 `tools.yaml` 列出全部工具、各自怎么跑、profile 和 gateway。下面摘自
-[examples/tools.yaml](examples/tools.yaml)：
-
-```yaml
-tools:
-  - name: echo
-    family: echo                 # 模型代码，在 hitool/families/ 下
-    args: {inline_max: 16}       # 元素更多的数组会存成 .npy 文件
-
-  # - name: segment                          # `hitool install sam3` 会打印这一条
-  #   family: sam3
-  #   python: /path/to/sam3-env/bin/python   # 它自己的解释器（sam3 固定 numpy<2）
-  #   device: auto                           # 选一块放得下 gpu_memory_mb 的 GPU
-  #   gpu_memory_mb: 7000
-  #   max_concurrency: 1
-
-  # - name: detect_grasps
-  #   family: anygrasp                       # 或 contact_graspnet、graspgenx：输出相同
-  #   python: /path/to/anygrasp-env/bin/python
-  #   device: auto
-  #   gpu_memory_mb: 6000
-  #   args: {checkpoint: /path/to/checkpoint_detection.tar}
-
-  - name: plan_path              # CPU，仅 numpy：在 map_server 的 .yaml + .pgm 上跑 A*
-    family: plan_path
-    device: cpu
-
-  - name: frontiers              # CPU，仅 numpy：栅格上的探索点
-    family: frontiers
-    device: cpu
-
-  - name: back_project           # CPU，仅 numpy：像素加深度（或平面）到 3D 点
-    family: back_project         # project_points 和 measure_mask 写法相同
-    device: cpu
-
-profiles:                        # 一起启动的几组工具，各有名字
-  default: [echo, plan_path, frontiers, back_project]
-  # grasping: [segment, detect_grasps]   # hitool up --profile grasping
-
-gateway:
-  transport: stdio               # 或 http，服务于 http://<host>:<port>/mcp
-  host: 127.0.0.1
-  port: 8765
-  output_dir: ./outputs          # 存下的数组和 worker 日志
-```
-
-每个工具在 `python:` 指定的解释器里、`project:` 指定的 uv 项目里（`uv run --frozen`），
-或当前解释器里运行。几个工具可以共用一个环境。`hitool up` 选一个 profile，把 `device: auto`
-的工具按空闲显存分到各 GPU，每个工具起一个 worker，等 `/health` 通过，再启动 gateway。
-
-profile 是 `tools:` 里若干工具的一个命名列表，`hitool up` 把它们一起启动。配置里可以声明很多工具，
-包括不是每次都要用的 GPU 模型，每个 profile 挑出一项任务要用的那些：`hitool up --profile grasping`
-只启动 `segment` 和 `detect_grasps`，agent 也只看到这两个工具。不给 `--profile` 时，`hitool up`
-启动名为 `default` 的 profile；没有 `default` 就启动全部工具。`--tool NAME` 则只启动一个工具，
-不用 profile。
-
-### 安装模型环境
-
-每个 GPU 工具在自己的环境里运行，依赖和权重都固定版本。`hitool install` 按 `envs/<env>/` 里的
-清单搭好一个环境，所以它要在用 `pip install -e` 装好的源码仓库里运行。它需要
-[uv](https://docs.astral.sh/uv/)（默认）或 conda，以及 git。
-
-```bash
-pip install -e '.[gateway,install]'     # install 这个 extra：huggingface_hub
-
-hitool install sam3                     # 一个环境，或一个工具名，如 segment
-hitool install moge detect --env conda  # 改用 conda 环境而不是 uv
-hitool install --all --no-weights       # 所有环境，不下载权重
-hitool fetch sam3                       # 只下载上游源码和权重
-hitool status                           # 每个环境装好了什么
-```
-
-- 名字可以是环境，也可以是工具。`detect_grasps` 有多个后端，所以要写环境名（`contact_graspnet`
-  或 `graspgenx`），或者传 `--config tools.yaml`，让该工具按配置里的 `family:` 解析。
-- 源码、权重和 conda 环境放在 `$HITOOL_HOME` 下（默认 `~/.cache/hitool`）；`--home DIR` 覆盖它。
-  uv 环境是 `envs/<env>/.venv`。重跑命令时已就位的部分会跳过。
-- `install` 最后打印一段给 `tools.yaml` 用的 `tools:`，环境（uv 是 `project:`，conda 是
-  `python:`）和 `args:` 里的权重路径都已填好，贴进配置即可。给了 `--config` 时，`project:` 路径
-  相对该文件。
-- SAM3 的权重（`facebook/sam3`）是受限的。先在[模型页面](https://huggingface.co/facebook/sam3)
-  申请访问，再登录（`hf auth login`）或设 `HF_TOKEN`，然后安装 `sam3`。用 `HF_ENDPOINT` 设的镜像
-  只用于公开权重；受限权重只从 huggingface.co 下载，所以装 `sam3` 时要取消 `HF_ENDPOINT`。
-
-| 环境 | 工具 | GPU | 权重 | License |
-|---|---|---|---|---|
-| `detect` | `detect` | 是 | 约 0.7 GB | Apache-2.0 |
-| `sam3` | `segment`、`segment_points` | 是 | 约 3.45 GB，受限 | SAM License（Meta） |
-| `moge` | `estimate_depth` | 是 | 约 1.3 GB | MIT |
-| `molmopoint` | `point_image` | 是 | 约 35 GB | Apache-2.0；依据模型卡面向研究和教育用途 |
-| `contact_graspnet` | `detect_grasps` | 是 | 27 MB，在源码 checkout 里 | NVIDIA Source Code License，非商业 |
-| `graspgenx` | `detect_grasps` | 是 | 约 1.6 GB | NVIDIA Open Model License（权重） |
-| `anyplace` | `predict_placement` | 是 | 371 MB 压缩包，安装时解压 | 代码 MIT；checkpoint 未写 license |
-| `anygrasp` | `detect_grasps` | 是 | checkpoint 由 AnyGrasp 作者提供（手动） | 按机器签发的 AnyGrasp license；只支持 conda |
-
-每个环境还要几 GB 磁盘装带 CUDA 的 torch。`install` 会打印所下载每样东西的 license 和说明，
-使用前请先读。`anygrasp`（`detect_grasps` 的 AnyGrasp 后端）只能用 `--env conda` 装，它的
-license 和 checkpoint 要在每台机器上手动办：用本机的 feature ID 向 AnyGrasp 作者申请，把收到的
-文件放到 `install` 指定的位置。办好之前 `install anygrasp` 以退出码 3 结束，并打印这些步骤。
-各工具的细节和手动搭建方法见[工具](docs/tools.zh-CN.md#安装)。
-
-### 启动 gateway
+**启动 gateway。** 这样装好就能跑 CPU 工具（`plan_path`、`frontiers`、几何工具和 `echo`）；
+`hitool up` 启动 [examples/tools.yaml](examples/tools.yaml) 的 `default` profile：
 
 ```bash
 hitool up --config examples/tools.yaml        # 先 worker，再 gateway（stdio）
@@ -279,43 +170,19 @@ hitool up --config examples/tools.yaml --transport http --port 8765
 claude mcp add --transport http hitool http://127.0.0.1:8765/mcp
 ```
 
-### 把单个工具作为独立 MCP
+**GPU 工具。** 每个都在自己的环境里运行，环境由 `hitool install` 搭建（比如 `segment` 用
+`hitool install sam3`），装完会打印一段 `tools:`，贴进配置即可。配置、profile 和全部环境见
+[快速上手](docs/getting_started.zh-CN.md)。
 
-`hitool up --tool NAME` 只起该 worker，放在一个以工具命名的 MCP server 后面。一个 profile 作为
-一个 MCP，与各工具各自一个 MCP，可以并存。
+## 下一步
 
-```bash
-hitool up --config examples/tools.yaml --tool plan_path --transport http --port 8766
-claude mcp add --transport http plan_path http://127.0.0.1:8766/mcp
-```
-
-### 手动分别启动各部件
-
-`hitool serve` 只跑一个 worker，`hitool mcp` 只跑 gateway，适合 worker 已经起好的情况。
-`hitool mcp --worker NAME=URL` 让 gateway 指向指定的 worker，`--name` 设置 MCP server 名字
-（`up --tool` 会替你做这件事）。
-
-## 添加一个工具
-
-一个工具就是 [`src/hitool/families/`](src/hitool/families/) 下的一个文件：一个 `Family`
-子类，带 `spec`（名字、类别、输入输出 schema）、`load()` 和 `run(**inputs)`，按名字注册。
-重依赖放进 `load()`，这样 `hitool` 无需它们也能 import，缺环境时报错清晰。把该工具加进
-`tools.yaml`，写上它的环境（`python:` 或 `project:`）和资源（`device`、`gpu_memory_mb`），
-并列进某个 profile。gateway 无需改动：MCP 工具列表、它的 schema 和只读注解都来自 spec。
-
-给已有工具加一个后端，就是再写一个 family，工具名和输出都相同，就像 `anygrasp`、
-`contact_graspnet` 和 `graspgenx` 之于 `detect_grasps`；配置里用 `family:` 选一个。新工具还要在
-[支持的工具](#支持的工具)的表格和[工具](docs/tools.zh-CN.md)里各加一行，完整清单见[贡献指南](CONTRIBUTING.md)。
-
-### 开发
-
-```bash
-pip install -e '.[dev]'
-pytest
-ruff check src tests
-```
-
-测试用 `echo` 工具、CPU 规划和几何工具以及 GPU 模型的假后端，所以无需 GPU、权重或网络。
+| 想做什么 | 看哪篇 |
+|---|---|
+| 看接口：`tools.yaml`、命令行、`ToolSpec` 和 `ToolResult` | [API 参考](docs/api.zh-CN.md) |
+| 写配置，安装 GPU 工具 | [快速上手](docs/getting_started.zh-CN.md) |
+| 看每个工具的输入和输出 | [工具](docs/tools.zh-CN.md) |
+| 接入 AI agent，或把单个工具作为独立 MCP | [MCP](docs/mcp.zh-CN.md) |
+| 添加一个工具或后端 | [添加一个工具](docs/add_a_tool.zh-CN.md)、[贡献指南](CONTRIBUTING.md) |
 
 ## 联系
 

@@ -8,7 +8,7 @@
 
 [OpenMOSS Group](https://openmoss.ai) / [Shanghai Innovation Institute](https://www.sii.edu.cn/) / [Fudan University](https://www.fudan.edu.cn/en/)
 
-**English** | [简体中文](./README.zh-CN.md) · **Docs:** [API reference](docs/api.md) · [Tools](docs/tools.md) · [MCP](docs/mcp.md) · [Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md)
+**English** | [简体中文](./README.zh-CN.md) · **Docs:** [Getting started](docs/getting_started.md) · [Tools](docs/tools.md) · [Architecture](docs/architecture.md) · [API reference](docs/api.md) · [MCP](docs/mcp.md) · [Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md)
 
 **Companions:** [hiRobot](https://github.com/humanoidintelligence/hiRobot) · [hiWBC](https://github.com/humanoidintelligence/hiWBC) · [hiVLA](https://github.com/humanoidintelligence/hiVLA) · [hiAgent](https://github.com/humanoidintelligence/hiAgent)
 
@@ -23,6 +23,8 @@
 
 </div>
 
+<!-- toc -->
+
 <details>
 <summary><b>Contents</b></summary>
 
@@ -31,51 +33,38 @@
 - [Repository structure](#repository-structure)
 - [Supported tools](#supported-tools)
 - [Quick start](#quick-start)
-  - [Configuration](#configuration)
-  - [Install model environments](#install-model-environments)
-  - [Run the gateway](#run-the-gateway)
-  - [One tool as its own MCP](#one-tool-as-its-own-mcp)
-  - [Run the pieces by hand](#run-the-pieces-by-hand)
-- [Add a tool](#add-a-tool)
-  - [Development](#development)
+- [Next steps](#next-steps)
 - [Contact](#contact)
 - [Citation](#citation)
 - [License](#license)
 
 </details>
 
+<!-- /toc -->
+
 ## Introduction
 
 hiTool puts robot perception and planning models (SAM3 segmentation, Grounding DINO
 detection, MoGe-2 depth, grasp candidates from AnyGrasp, Contact-GraspNet or GraspGenX,
 AnyPlace placement, grid path planning) behind one interface: MCP tools for agents,
-configured from one YAML file. It follows the classic robotics split of perception,
-planning and execution and covers the first two. Geometry tools (pixels to 3D points and
-back, measuring a masked object) connect them, in plain numpy. hiTool is read-only and
-never moves the robot.
+configured from one YAML file. Geometry tools (pixels to 3D points and back, measuring a
+masked object) connect them, in plain numpy. hiTool is read-only and never moves the robot.
 
-What the design buys you:
-
-- **All tools in one place, started with one command.** `hitool up --config tools.yaml`
-  starts every tool in its own environment and puts them behind one MCP server. An agent
-  (hiAgent, Claude Code, any MCP client) connects to that server and gets every tool;
-  it does not need to know how each model is installed or served.
-- **One tool or all of them as an MCP server.** `hitool up` serves every tool of a
-  profile as one server; `hitool up --tool NAME` serves just that tool, under its own name.
-  Both can run side by side, so each can sit where it fits: a heavy model on a GPU
-  machine, the CPU tools next to the agent.
-- **Standard MCP tools that pass no data to each other.** Every tool is a read-only query
-  that returns a result and never calls another tool. Data goes through the agent:
-  `segment` saves a mask and returns it as an MCP resource (a `resource_link`, read with
-  `resources/read`, plus its local path), and the agent passes the mask to `detect_grasps`
-  as that path or as a base64 `.npy`. A sequence of tools is the agent's job, written as a skill on the agent
-  side.
-
-hiTool imports neither hiAgent nor hiRobot. The caller passes inputs as tool arguments:
-the image, the depth (meters, registered to the color image, 0 where there is no reading)
-and the 3x3 intrinsics `K`; for path planning, an occupancy grid. Execution is outside
-hiTool: planning tools return grasp and placement pose candidates or waypoints, and the
-caller runs them through hiRobot and its control layers.
+- **One interface, many models**: every tool is a standard MCP tool with an input and
+  output schema generated from its spec; backends of one tool share one output schema.
+- **One command for all tools**: `hitool up --config tools.yaml` starts each tool in its
+  own environment behind one MCP server; `--tool NAME` serves a single tool on its own.
+- **Natively agent friendly**: every tool is a read-only query, so an agent such as
+  Claude Code can call it without a confirmation prompt. Large arrays come back as MCP
+  resources.
+- **Decoupled from the robot**: hiTool imports neither hiAgent nor hiRobot. The caller
+  passes images, depth and intrinsics in, and runs the returned poses or waypoints
+  through hiRobot.
+- **Detailed docs**: each tool's inputs, outputs, errors and environment, and the
+  license of every weight it downloads, are in [Tools](docs/tools.md).
+- **Decoupled and layered by design**: a tool is one `family` file; each model runs in
+  its own worker and environment, installed by `hitool install`; the gateway routes
+  calls and never imports a model.
 
 > [!NOTE]
 > **Status — early.** The framework runs end to end: the YAML config, one worker
@@ -91,9 +80,8 @@ caller runs them through hiRobot and its control layers.
 The agent connects only to the gateway, which routes each call to the worker that owns
 the tool. Each worker runs one tool in its own environment, with the tool's code (for a
 model, its inference) in a `family`. Tools split into perception, planning and geometry (pure numpy, no model);
-execution is outside hiTool. The diagram's source is
-[assets/architecture.svg](assets/architecture.svg); re-render it with headless Chrome when
-the design changes.
+execution is outside hiTool. The design, the diagram's source and the repository tree are
+in [Architecture](docs/architecture.md).
 
 ## Repository structure
 
@@ -136,7 +124,7 @@ hiTool/
 │   └── outputs/             # saved arrays and worker logs (gitignored contents)
 ├── envs/<env>/              # per-environment manifest, uv project and conda environment.yml
 ├── assets/                  # README images; architecture.svg is the diagram source
-├── docs/                    # API reference, tools, MCP (English and Chinese)
+├── docs/                    # getting started, tools, architecture, API, MCP, add a tool (English and Chinese)
 └── tests/                   # pytest suite; fake model backends, no GPU, weights or network
 ```
 
@@ -176,117 +164,9 @@ pip install -e '.[gateway]'      # the gateway extra: mcp, uvicorn
 hitool list --config examples/tools.yaml     # tools, profiles, families
 ```
 
-### Configuration
-
-One `tools.yaml` lists every tool, how each one runs, the profiles and the gateway. An
-excerpt of [examples/tools.yaml](examples/tools.yaml):
-
-```yaml
-tools:
-  - name: echo
-    family: echo                 # the model code, under hitool/families/
-    args: {inline_max: 16}       # arrays with more elements are saved as .npy files
-
-  # - name: segment                          # `hitool install sam3` prints this entry
-  #   family: sam3
-  #   python: /path/to/sam3-env/bin/python   # its own interpreter (sam3 pins numpy<2)
-  #   device: auto                           # pick a GPU that fits gpu_memory_mb
-  #   gpu_memory_mb: 7000
-  #   max_concurrency: 1
-
-  # - name: detect_grasps
-  #   family: anygrasp                       # or contact_graspnet, graspgenx: same outputs
-  #   python: /path/to/anygrasp-env/bin/python
-  #   device: auto
-  #   gpu_memory_mb: 6000
-  #   args: {checkpoint: /path/to/checkpoint_detection.tar}
-
-  - name: plan_path              # CPU, numpy only: A* over a map_server .yaml + .pgm
-    family: plan_path
-    device: cpu
-
-  - name: frontiers              # CPU, numpy only: exploration points on the grid
-    family: frontiers
-    device: cpu
-
-  - name: back_project           # CPU, numpy only: pixels + depth (or a plane) to 3D points
-    family: back_project         # project_points and measure_mask are declared the same way
-    device: cpu
-
-profiles:                        # named sets of tools to start together
-  default: [echo, plan_path, frontiers, back_project]
-  # grasping: [segment, detect_grasps]   # hitool up --profile grasping
-
-gateway:
-  transport: stdio               # or http, served at http://<host>:<port>/mcp
-  host: 127.0.0.1
-  port: 8765
-  output_dir: ./outputs          # saved arrays and worker logs
-```
-
-Each tool runs in the interpreter given by `python:`, in a uv project given by `project:`
-(`uv run --frozen`), or in the current interpreter. Several tools may share one
-environment. `hitool up` picks a profile, assigns `device: auto` tools to GPUs by free
-memory, starts one worker per tool, waits for `/health`, then starts the gateway.
-
-A profile is a named list of tools from `tools:` that `hitool up` starts together. The
-config can declare many tools, including GPU models you don't always need, and each
-profile picks the ones for one job: `hitool up --profile grasping` starts only `segment`
-and `detect_grasps`, and the agent sees only those tools. Without `--profile`,
-`hitool up` starts the `default` profile, or every tool if there is no `default`.
-`--tool NAME` starts a single tool instead of a profile.
-
-### Install model environments
-
-Each GPU tool runs in its own environment with pinned dependencies and weights.
-`hitool install` builds one from the manifest in `envs/<env>/`, so it runs from a source
-checkout installed with `pip install -e`. It needs [uv](https://docs.astral.sh/uv/) (the
-default) or conda, and git.
-
-```bash
-pip install -e '.[gateway,install]'     # the install extra: huggingface_hub
-
-hitool install sam3                     # an environment, or a tool name such as segment
-hitool install moge detect --env conda  # a conda environment instead of uv
-hitool install --all --no-weights       # every environment, without the weights
-hitool fetch sam3                       # only the upstream sources and weights
-hitool status                           # what is installed for each environment
-```
-
-- A name is an environment or a tool. `detect_grasps` has several backends, so name the
-  environment (`contact_graspnet` or `graspgenx`), or pass `--config tools.yaml` and the
-  tool resolves through its `family:` in that config.
-- Sources, weights and conda environments go under `$HITOOL_HOME` (default
-  `~/.cache/hitool`); `--home DIR` overrides it. A uv environment is `envs/<env>/.venv`.
-  Running a command again skips what is already in place.
-- At the end `install` prints a `tools:` block for `tools.yaml` with the environment
-  (`project:` for uv, `python:` for conda) and the weight paths in `args:` filled in. Paste
-  it into your config. With `--config`, the `project:` path is relative to that file.
-- SAM3's weights (`facebook/sam3`) are gated. Request access on
-  [the model page](https://huggingface.co/facebook/sam3), then log in (`hf auth login`) or
-  set `HF_TOKEN` before installing `sam3`. A mirror set with `HF_ENDPOINT` is used only for
-  public weights; gated weights come only from huggingface.co, so unset `HF_ENDPOINT` for
-  `sam3`.
-
-| Environment | Tools | GPU | Weights | License |
-|---|---|---|---|---|
-| `detect` | `detect` | yes | about 0.7 GB | Apache-2.0 |
-| `sam3` | `segment`, `segment_points` | yes | about 3.45 GB, gated | SAM License (Meta) |
-| `moge` | `estimate_depth` | yes | about 1.3 GB | MIT |
-| `molmopoint` | `point_image` | yes | about 35 GB | Apache-2.0; research and educational use per the model card |
-| `contact_graspnet` | `detect_grasps` | yes | 27 MB, in the source checkout | NVIDIA Source Code License, non-commercial |
-| `graspgenx` | `detect_grasps` | yes | about 1.6 GB | NVIDIA Open Model License (weights) |
-| `anyplace` | `predict_placement` | yes | 371 MB zip, unpacked on install | code MIT; checkpoints state no license |
-| `anygrasp` | `detect_grasps` | yes | checkpoint from the AnyGrasp authors (manual) | per-machine AnyGrasp license; conda only |
-
-Each environment also takes several GB of disk for torch with CUDA. `install` prints the
-license and notice of everything it downloads; read them before use. `anygrasp` (the AnyGrasp backend
-of `detect_grasps`) builds with `--env conda` only, and its license and checkpoint are a
-manual step on each machine: apply to the AnyGrasp authors with the machine's feature ID
-and put the files they send where `install` says. Until then `install anygrasp` exits
-with code 3 and prints those instructions. Details and the manual setup of every tool are in [Tools](docs/tools.md#install).
-
-### Run the gateway
+**Run the gateway.** The CPU tools (`plan_path`, `frontiers`, the geometry tools and
+`echo`) run with this install; `hitool up` starts the `default` profile of
+[examples/tools.yaml](examples/tools.yaml):
 
 ```bash
 hitool up --config examples/tools.yaml        # workers, then the gateway (stdio)
@@ -299,48 +179,20 @@ hitool up --config examples/tools.yaml --transport http --port 8765
 claude mcp add --transport http hitool http://127.0.0.1:8765/mcp
 ```
 
-### One tool as its own MCP
+**GPU tools.** Each runs in its own environment, which `hitool install` builds (for
+example `hitool install sam3` for `segment`) and then prints the `tools:` entry to paste
+into the config. The config, profiles and every environment are in
+[Getting started](docs/getting_started.md).
 
-`hitool up --tool NAME` starts just that worker behind an MCP server named for the tool.
-A profile served as one MCP and per-tool MCPs can run side by side.
+## Next steps
 
-```bash
-hitool up --config examples/tools.yaml --tool plan_path --transport http --port 8766
-claude mcp add --transport http plan_path http://127.0.0.1:8766/mcp
-```
-
-### Run the pieces by hand
-
-`hitool serve` runs a single worker and `hitool mcp` runs only the gateway, for when the
-workers are already up. `hitool mcp --worker NAME=URL` points the gateway at a specific
-worker, and `--name` sets the MCP server name (what `up --tool` does for you).
-
-## Add a tool
-
-A tool is one file under [`src/hitool/families/`](src/hitool/families/): a `Family`
-subclass with a `spec` (name, category, input and output schema), `load()` and
-`run(**inputs)`, registered by name. Heavy dependencies go inside `load()`, so `hitool`
-imports without them and a missing environment gives a clear error. Add the tool to
-`tools.yaml` with its environment (`python:` or `project:`) and resources (`device`,
-`gpu_memory_mb`), and list it in a profile. No change to the gateway: the MCP tool list,
-its schema and the read-only annotations come from the spec.
-
-A new backend for an existing tool is its own family with the same tool name and the same
-outputs, as `anygrasp`, `contact_graspnet` and `graspgenx` are for `detect_grasps`; the
-config picks one with `family:`. A new tool also gets a row in the table under
-[Supported tools](#supported-tools) and in [Tools](docs/tools.md); see [Contributing](CONTRIBUTING.md)
-for the full checklist.
-
-### Development
-
-```bash
-pip install -e '.[dev]'
-pytest
-ruff check src tests
-```
-
-Tests use the `echo` tool, the CPU planning and geometry tools and fake backends for the GPU models,
-so they need no GPU, weights or network.
+| To | Read |
+|---|---|
+| See the interface: `tools.yaml`, the command line, `ToolSpec` and `ToolResult` | [API reference](docs/api.md) |
+| Write a config and install the GPU tools | [Getting started](docs/getting_started.md) |
+| See what each tool takes and returns | [Tools](docs/tools.md) |
+| Connect an AI agent, or serve one tool as its own MCP | [MCP](docs/mcp.md) |
+| Add a tool or a backend | [Add a tool](docs/add_a_tool.md), [Contributing](CONTRIBUTING.md) |
 
 ## Contact
 

@@ -55,6 +55,12 @@ hitool up --config examples/tools.yaml --tool plan_path --transport http --port 
 claude mcp add --transport http plan_path http://127.0.0.1:8766/mcp
 ```
 
+### Run the pieces by hand
+
+`hitool serve` runs a single worker and `hitool mcp` runs only the gateway, for when the
+workers are already up. `hitool mcp --worker NAME=URL` points the gateway at a specific
+worker, and `--name` sets the MCP server name (what `up --tool` does for you).
+
 ### Other clients
 
 Any MCP client works. For a client that launches servers itself, give the command
