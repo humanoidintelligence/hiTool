@@ -2,8 +2,6 @@
 
 <div align="center">
 
-<img src="assets/hi_logo.jpg" width="100" alt="Hi logo">
-
 **Author:** [The Humanoid Intelligence Team](https://humanoidintelligence.github.io)
 
 [OpenMOSS Group](https://openmoss.ai) / [Shanghai Innovation Institute](https://www.sii.edu.cn/) / [Fudan University](https://www.fudan.edu.cn/en/)
