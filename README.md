@@ -1,4 +1,4 @@
-# hiTool: A Unified MCP Tool Layer for Robot Agents
+# 👋 hiTool: A Unified MCP Tool Layer for Robot Agents
 
 <div align="center">
 
