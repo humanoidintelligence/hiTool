@@ -25,7 +25,7 @@ paths. For how to run these see the [README](../README.md#quick-start) and
 | [`measure_mask`](#measure_mask) | geometry | CPU (numpy) | ready |
 | [`echo`](#echo) | perception | CPU | ready (test stand-in) |
 
-Designed but not in 0.0.3: collision-aware trajectory planning (cuRobo-style).
+Designed but not in 0.0.4: collision-aware trajectory planning (cuRobo-style).
 
 ## Install
 

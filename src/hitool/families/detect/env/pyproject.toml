@@ -1,0 +1,22 @@
+# Environment for the `detect` tool (Grounding DINO through HF transformers).
+# hiTool itself is an editable path dependency (the checkout, five levels up).
+#
+#   hitool install detect    # uv sync into $HITOOL_HOME/venvs/detect
+[project]
+name = "hitool-env-detect"
+version = "0.0.1"
+description = "Python environment for the hiTool detect worker (Grounding DINO)."
+requires-python = ">=3.10,<3.13"
+dependencies = [
+    "hitool",
+    "torch==2.7.1",
+    "transformers==4.53.2",
+    "pillow",
+    "numpy",
+]
+
+[tool.uv]
+package = false
+
+[tool.uv.sources]
+hitool = { path = "../../../../..", editable = true }

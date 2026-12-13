@@ -4,6 +4,17 @@
 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)。0.1.0 之前任何版本都可能有
 不兼容的接口改动，这类改动列在"移除"或"变更"下，并标 **不兼容**。
 
+## [0.0.4] - 2026-12-13
+
+修复 0.0.3 快照缺文件的问题。
+
+### 修复
+
+- 0.0.3 的源码快照里缺了模型环境清单（`src/hitool/families/*/env/`，35 个文件），原因是
+  `.gitignore` 里的 `env/` 规则把它们排除了。从 0.0.3 检出的代码里，`hitool install`、`fetch`、
+  `status` 和 `setup` 都找不到环境。现在已补回，`.gitignore` 也不再匹配这些目录。其他没有变化，
+  请用 0.0.4 代替 0.0.3。
+
 ## [0.0.3] - 2026-12-13
 
 `hitool setup`、随包安装的模型环境，以及新的源码目录结构。
@@ -170,6 +181,7 @@
 - 资源登记在内存里，gateway 重启后 URI 失效。
 - 商用前先在[工具](docs/tools.zh-CN.md)里查各工具的 license。
 
+[0.0.4]: https://github.com/humanoidintelligence/hiTool/releases/tag/v0.0.4
 [0.0.3]: https://github.com/humanoidintelligence/hiTool/releases/tag/v0.0.3
 [0.0.2]: https://github.com/humanoidintelligence/hiTool/releases/tag/v0.0.2
 [0.0.1]: https://github.com/humanoidintelligence/hiTool/releases/tag/v0.0.1

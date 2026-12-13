@@ -5,6 +5,18 @@ User-facing changes in each hiTool release, newest first. The format follows
 release may change the API incompatibly; such changes are listed under
 "Removed" or "Changed" and marked **breaking**.
 
+## [0.0.4] - 2026-12-13
+
+A fix for 0.0.3, whose snapshot was missing files.
+
+### Fixed
+
+- The source snapshot of 0.0.3 did not contain the model environment manifests
+  (`src/hitool/families/*/env/`, 35 files): the `env/` rule of `.gitignore` left them out.
+  From a checkout of 0.0.3, `hitool install`, `fetch`, `status` and `setup` found no
+  environment. They are back, and `.gitignore` no longer matches them. Nothing else
+  changed; use 0.0.4 instead of 0.0.3.
+
 ## [0.0.3] - 2026-12-13
 
 `hitool setup`, model environments that ship in the package, and a new source layout.
@@ -216,6 +228,7 @@ and geometry tools.
 - Resources are kept in memory, so their URIs stop working when the gateway restarts.
 - Check each tool's license in [Tools](docs/tools.md) before any commercial use.
 
+[0.0.4]: https://github.com/humanoidintelligence/hiTool/releases/tag/v0.0.4
 [0.0.3]: https://github.com/humanoidintelligence/hiTool/releases/tag/v0.0.3
 [0.0.2]: https://github.com/humanoidintelligence/hiTool/releases/tag/v0.0.2
 [0.0.1]: https://github.com/humanoidintelligence/hiTool/releases/tag/v0.0.1

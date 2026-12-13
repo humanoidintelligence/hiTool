@@ -16,6 +16,8 @@ pip-wheel-metadata/
 venv/
 env/
 ENV/
+# ... but the model environment manifests that ship in the package are source
+!src/hitool/families/*/env/
 
 # Testing / coverage
 .pytest_cache/
