@@ -6,10 +6,10 @@ import numpy as np
 import pytest
 
 from hitool import geometry as geo
-from hitool.families.back_project import BackProject, depth_at
+from hitool.families.back_project.family_back_project import BackProject, depth_at
 from hitool.families.base import get_family
 from hitool.result import ErrorCode
-from hitool.serving.worker import WorkerServer
+from hitool.worker.server import WorkerServer
 
 W, H = 64, 48
 K = [[50.0, 0.0, 31.5], [0.0, 50.0, 23.5], [0.0, 0.0, 1.0]]
@@ -157,7 +157,7 @@ def test_invalid_rows_reach_the_mcp_client_as_null(tmp_path):
     import jsonschema
     from mcp.client import Client
 
-    from hitool.gateway.server import Gateway, build_server
+    from hitool.gateway import Gateway, build_server
 
     fam = BackProject()
     fam.output_dir = tmp_path

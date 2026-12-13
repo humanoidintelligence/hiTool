@@ -9,12 +9,12 @@ import urllib.request
 import numpy as np
 import pytest
 
-from hitool import protocol
 from hitool.families.base import Family
-from hitool.families.echo import Echo
+from hitool.families.echo.family_echo import Echo
 from hitool.result import ErrorCode, ToolResult
-from hitool.serving.worker import WorkerServer
 from hitool.spec import ParamSpec, ToolSpec
+from hitool.worker import protocol
+from hitool.worker.server import WorkerServer
 
 
 def start(family, **kw):

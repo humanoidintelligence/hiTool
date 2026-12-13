@@ -1,7 +1,7 @@
 import numpy as np
 import pytest
 
-from hitool import protocol
+from hitool.worker import protocol
 
 
 def test_array_roundtrip():

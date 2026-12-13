@@ -3,9 +3,9 @@
 import numpy as np
 import pytest
 
-from hitool.families.anygrasp import AnyGrasp
+from hitool.families.anygrasp.family_anygrasp import AnyGrasp
 from hitool.families.base import get_family
-from hitool.families.contact_graspnet import (
+from hitool.families.contact_graspnet.family_contact_graspnet import (
     PANDA_BASE_TO_CENTER,
     PANDA_CENTER_TO_TIP,
     PANDA_FINGER_HEIGHT,

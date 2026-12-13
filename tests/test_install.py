@@ -54,7 +54,7 @@ size = 3
 
 
 def write_env(root: Path, name: str, text: str) -> Path:
-    d = root / "envs" / name
+    d = root / name / "env"
     d.mkdir(parents=True, exist_ok=True)
     (d / inst.MANIFEST).write_text(text, encoding="utf-8")
     return d
@@ -78,7 +78,7 @@ def test_parse_basic(tmp_path):
 
 
 @pytest.mark.parametrize("change, message", [
-    (('name = "demo"', 'name = "other"'), "directory name"),
+    (('name = "demo"', 'name = "other"'), "family folder name"),
     ((f'commit = "{SHA}"', 'commit = "abc123"'), "40-character"),
     ((f'revision = "{SHA}"', 'revision = "main"'), "not the branch"),
     (('install = "path"', 'install = "copy"'), "install must be"),
@@ -109,9 +109,9 @@ def test_url_weights_need_sha_and_relative_dest(tmp_path):
 
 def test_every_env_in_the_repo_parses():
     manifests = inst.all_manifests()
-    assert manifests, "no envs/*/hitool-env.toml found"
+    assert manifests, "no families/*/env/hitool-env.toml found"
     for m in manifests:
-        assert m.name == m.env_dir.name
+        assert m.env_dir == inst.families_dir() / m.name / "env"
         if "uv" in m.envs:
             assert (m.env_dir / "pyproject.toml").is_file(), m.name
             assert (m.env_dir / "uv.lock").is_file(), m.name
@@ -189,11 +189,11 @@ def test_resolve_through_config_family(three):
 
 
 def test_resolve_unknown_and_empty(three):
-    with pytest.raises(inst.InstallError, match="unknown tool or environment"):
+    with pytest.raises(inst.UsageError, match="unknown tool or environment"):
         inst.resolve(["nope"], three)
-    with pytest.raises(inst.InstallError, match="--all"):
+    with pytest.raises(inst.UsageError, match="--all"):
         inst.resolve([], three)
-    with pytest.raises(inst.InstallError, match="not both"):
+    with pytest.raises(inst.UsageError, match="not both"):
         inst.resolve(["demo"], three, all_=True)
 
 
@@ -218,11 +218,25 @@ def test_placeholders_and_shell_quoting(tmp_path):
                     "checkpoint": str(home / "weights" / "w" / "model.pt"), "size": 3}
 
 
-def test_uv_project_environment(tmp_path, monkeypatch):
+def test_uv_venv_under_home(tmp_path, monkeypatch):
     m = inst.load_manifest(write_env(tmp_path, "demo", BASIC))
-    assert inst.uv_python(m) == m.env_dir / ".venv" / "bin" / "python"
-    monkeypatch.setenv("UV_PROJECT_ENVIRONMENT", str(tmp_path / "venv"))
-    assert inst.uv_python(m) == tmp_path / "venv" / "bin" / "python"
+    home = tmp_path / "home"
+    assert inst.env_python(m, home, "uv") == home / "venvs" / "demo" / "bin" / "python"
+    seen = {}
+    monkeypatch.setattr(inst, "find_exe", lambda name: name)
+    monkeypatch.setattr(inst, "run", lambda cmd, step, cwd=None, env=None: seen.update(
+        cmd=cmd, venv=env["UV_PROJECT_ENVIRONMENT"]))
+    (m.env_dir / "uv.lock").write_text("")
+    inst.build_uv(m, home)
+    assert seen == {"cmd": ["uv", "sync", "--frozen", "--project", str(m.env_dir)],
+                    "venv": str(home / "venvs" / "demo")}
+
+
+def test_checkout_root_and_repo_root(monkeypatch):
+    assert inst.checkout_root() == Path(inst.__file__).resolve().parents[2]
+    monkeypatch.setattr(inst, "checkout_root", lambda: None)
+    with pytest.raises(inst.InstallError, match="source checkout"):
+        inst.repo_root()
 
 
 # --------------------------------------------------------------------------- weights
@@ -427,7 +441,7 @@ def test_install_reports_unmet_manual_step(tmp_path, monkeypatch, hub, capsys):
     monkeypatch.setattr(inst, "fetch_source", lambda src, home: None)
     monkeypatch.setattr(inst, "link_source", lambda *a: None)
     code = inst.install([m], home, kind="uv", root=tmp_path)
-    assert code == inst.EXIT_MANUAL
+    assert code == inst.EXIT_FAIL == 1  # only a person's step is left: still not ready
     out = capsys.readouterr()
     assert "put the license at" in out.err
     assert "family: sam3_points" in out.out
@@ -438,9 +452,10 @@ def test_snippet(tmp_path):
     home = tmp_path / "home"
     import yaml
 
-    uv = yaml.safe_load(inst.snippet(m, home, "uv", config_dir=tmp_path))
+    uv = yaml.safe_load(inst.snippet(m, home, "uv"))
     first = uv["tools"][0]
-    assert first == {"name": "segment", "family": "sam3", "project": "envs/demo",
+    assert first == {"name": "segment", "family": "sam3",
+                     "python": str(home / "venvs" / "demo" / "bin" / "python"),
                      "device": "auto", "gpu_memory_mb": 4000,
                      "args": {"root": str(home / "src" / "up"),
                               "checkpoint": str(home / "weights" / "w" / "model.pt"),
@@ -457,7 +472,7 @@ def test_cli_install_wiring(monkeypatch, tmp_path):
     monkeypatch.setattr(inst, "all_manifests", lambda: ["m"])
     monkeypatch.setattr(inst, "resolve", lambda names, ms, all_=False, config_tools=None:
                         seen.update(names=names, all=all_) or ["m"])
-    monkeypatch.setattr(inst, "install", lambda ms, home, kind, weights, config_dir:
+    monkeypatch.setattr(inst, "install", lambda ms, home, kind, weights:
                         seen.update(kind=kind, weights=weights, home=home) or 0)
     assert cli.main(["install", "sam3", "--env", "conda", "--no-weights",
                      "--home", str(tmp_path)]) == 0
@@ -472,6 +487,18 @@ def test_cli_install_error_exit_1(monkeypatch, capsys):
     monkeypatch.setattr(inst, "all_manifests", boom)
     assert cli.main(["install", "x"]) == 1
     assert "hitool install: no envs" in capsys.readouterr().err
+
+
+def test_cli_install_bad_argument_exit_2(monkeypatch, capsys, tmp_path):
+    write_env(tmp_path, "demo", BASIC)
+    real = inst.all_manifests
+    monkeypatch.setattr(inst, "all_manifests", lambda root=None: real(tmp_path))
+    assert cli.main(["install", "nope"]) == inst.EXIT_USAGE == 2
+    assert "unknown tool or environment" in capsys.readouterr().err
+    assert cli.main(["fetch", "demo", "--all"]) == 2
+    assert cli.main(["status", "nope"]) == 2
+    (tmp_path / "bad.yaml").write_text("tools: 3\n")
+    assert cli.main(["install", "demo", "--config", str(tmp_path / "bad.yaml")]) == 2
 
 
 def test_cli_status_and_fetch(monkeypatch, tmp_path):

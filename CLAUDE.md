@@ -11,13 +11,14 @@ Execution is outside hiTool.
 The CPU tools and the `echo` stand-in run anywhere; the GPU model families (SAM3, Grounding
 DINO, MoGe-2, MolmoPoint, Contact-GraspNet, GraspGenX, AnyPlace, AnyGrasp) each need their
 own environment. Tests use fake backends. Layout: `spec.py` (tool specs, MCP schema and
-read-only annotations), `result.py` (typed results and error codes), `protocol.py` (worker
-wire format, msgpack, no pickle), `config.py` (`tools.yaml`), `families/` (one file per
-model: `load()` / `run()`), `serving/worker.py` (one process per tool), `gateway/` (the one
+read-only annotations), `result.py` (typed results and error codes), `config.py` (`tools.yaml`), `families/` (one folder per
+model: `family_<name>.py` with `load()` / `run()`, plus `env/` for a GPU model), `worker/` (internal HTTP channel: `server.py`, one process per tool;
+`client.py`; `protocol.py`, msgpack wire format, no pickle), `gateway.py` (the one
 MCP server, no model dependencies), `launch.py` + `cli.py`
-(`hitool up | serve | mcp | list | install | fetch | status`), `install.py` (builds model
-environments, sources and weights from `envs/<env>/`: `hitool-env.toml` manifest, uv
-project, conda `environment.yml`; AnyGrasp has none and stays manual).
+(`hitool up | serve | mcp | list | setup | install | fetch | status`), `setup.py` (`hitool
+setup`: checks this computer, then installs through `install.py`), `install.py` (builds model
+environments, sources and weights from `families/<env>/env/`: `hitool-env.toml` manifest, uv
+project, conda `environment.yml`; AnyGrasp is conda only, and its license is a manual step).
 
 ## Commands
 

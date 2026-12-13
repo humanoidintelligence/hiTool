@@ -195,6 +195,22 @@ def check_depth(value: Any) -> np.ndarray:
     return depth
 
 
+def resolve_region(mask: np.ndarray, depth_shape: tuple[int, int], object_id: int | None
+                   ) -> np.ndarray:
+    """A per-pixel bool mask the size of the depth image, from a segmentation ``mask``.
+
+    With ``object_id`` the region is ``mask == object_id``; otherwise every labelled (nonzero,
+    or ``True``) pixel. Raises ``ValueError`` if the mask shape does not match the depth image.
+    """
+    m = np.asarray(mask)
+    if m.shape != depth_shape:
+        raise ValueError(
+            f"mask shape {tuple(m.shape)} does not match depth {depth_shape}")
+    if object_id is not None:
+        return m == object_id
+    return m.astype(bool) if m.dtype == bool else m != 0
+
+
 # --- poses --------------------------------------------------------------------------------
 
 

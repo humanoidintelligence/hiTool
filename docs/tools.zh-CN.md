@@ -23,33 +23,46 @@ hiTool 自带的工具，按类别列出。每个都是只读查询：它返回�
 | [`measure_mask`](#measure_mask) | 几何 | CPU（numpy） | 可用 |
 | [`echo`](#echo) | 感知 | CPU | 可用（测试替身） |
 
-已有设计但不在 0.0.2：带碰撞的轨迹规划（cuRobo 风格）。
+已有设计但不在 0.0.3：带碰撞的轨迹规划（cuRobo 风格）。
 
 ## 安装
 
-每个 GPU 工具在自己的环境里运行。`hitool install <env>` 按源码仓库里的清单
-`envs/<env>/hitool-env.toml` 搭好它（用 `pip install -e '.[install]'` 装 hiTool）：
+每个 GPU 工具在自己的环境里运行。`hitool install <env>` 按包里自带的清单
+`hitool/families/<env>/env/hitool-env.toml` 搭好它。hitool 上 PyPI 之前，这要用源码仓库
+（`pip install -e '.[install]'`），因为环境里的 hiTool 取自源码仓库：
 
 1. 把环境需要的上游源码按固定的 commit 克隆到 `$HITOOL_HOME/src/<name>/`；
 2. 把权重按固定的 revision 下载到 `$HITOOL_HOME/weights/<name>/`（`--no-weights` 跳过；
    `hitool fetch` 只做第 1、2 步）；
-3. 建环境：默认（`--env uv`）把 `envs/<env>/` `uv sync --frozen` 到 `envs/<env>/.venv`；
-   `--env conda` 则用 `envs/<env>/environment.yml` 建 conda 前缀 `$HITOOL_HOME/conda/<env>/`，
+3. 建环境：默认（`--env uv`）把该环境的 uv 项目 `uv sync --frozen` 到
+   `$HITOOL_HOME/venvs/<env>/`；`--env conda` 则用它的 `environment.yml` 建 conda 前缀
+   `$HITOOL_HOME/conda/<env>/`，
    并把 hiTool 装进去；
 4. 运行该环境的构建步骤（如果有）；
-5. 打印一段给 `tools.yaml` 用的 `tools:`，`project:`（uv）或 `python:`（conda）、`device`
-   和 `args` 都已填好。
+5. 打印一段给 `tools.yaml` 用的 `tools:`，环境的 `python:`、`device` 和 `args` 都已填好。
 
 `$HITOOL_HOME` 默认是 `~/.cache/hitool`；`install`、`fetch` 和 `status` 都可以用 `--home DIR`
-覆盖。设了 `UV_PROJECT_ENVIRONMENT` 时，uv 把环境建在那里而不是 `.venv`，worker 也要设同样的
-变量。已经做完的步骤都会跳过，所以重跑 `install` 很快。`hitool status [env...]` 按环境列出
+覆盖。包里不写任何文件。已经做完的步骤都会跳过，所以重跑 `install` 很快。`hitool status [env...]` 按环境列出
 哪些环境、源码和权重已就位，并给出每份权重的 license。
 
 `install` 在下载每份源码或权重前打印它的 license，有说明（notice）时一并打印。下面每个工具的
 **环境**一段概括了这些说明。
 
-退出码：0 就绪；1 某一步失败（消息里写明是哪一步和哪条命令）；3 自动步骤都做完了，但还有手动
-步骤（例如接受 license）没做。`status` 在所列内容全部就绪时返回 0，否则返回 1。
+退出码（`install`、`fetch`、`status`、`setup` 都一样）：0 就绪；1 某一步失败（消息里写明是哪一步和
+哪条命令）或还有缺的，只剩手动步骤（例如接受 license）时也是 1；2 参数错（不认识的工具或环境、环境
+不支持的 `--env`、配置文件错）。
+
+清单里还可以写两项本机检查。`cuda = "12.8"` 是环境里 torch 轮子的 CUDA 版本，NVIDIA 驱动支持的
+CUDA 低于它时 `hitool setup` 给出警告。`[[system]]` 是本机的系统依赖（`name`、`check`、
+`instructions`），在建环境之前、在宿主机上检查；没满足时 `install` 一开始就退出 1，并打印
+`instructions`（例如 `sudo apt install gcc-10 g++-10`），hiTool 不会替你装。目前只有 `anygrasp`
+有一项：gcc 12 或更老。
+
+`hitool setup` 把这些串成一条命令：按工具名、环境名或 `--config tools.yaml --profile NAME` 选环境，
+检查本机（GPU、驱动的 CUDA、`uv` / `conda` / `git`、磁盘、HF token、`[[system]]`），再逐个
+`install`，装之前先询问（`--yes` 不问；没有终端时只检查）。`--check` 只检查，`--dry-run` 列出每一步，
+`--json` 输出 schema 1 的报告给 agent 读。见
+[入门](getting_started.zh-CN.md#安装模型环境)。
 
 受限（gated）权重：先在 Hugging Face 页面上申请访问，再 `hf auth login` 或设 `HF_TOKEN`。
 `HF_ENDPOINT` 设成镜像时，公开权重从镜像下载，不带你的 token，其 LFS 文件按 huggingface.co 给的
@@ -57,7 +70,7 @@ sha256 校验；受限权重只从 huggingface.co 下载，所以装它们时要
 
 `detect_grasps` 每个后端一个环境：写 `anygrasp`、`contact_graspnet` 或 `graspgenx`，或者传
 `--config tools.yaml`，按该工具的 `family:` 解析。`anygrasp` 需要你为每台机器自己申请的
-license 和 checkpoint，所以它们就位之前 `install anygrasp` 以退出码 3 结束（见
+license 和 checkpoint，所以它们就位之前 `install anygrasp` 以退出码 1 结束（见
 [detect_grasps](#detect_grasps)）。
 
 ## segment
@@ -116,7 +129,7 @@ license 和 checkpoint，所以它们就位之前 `install anygrasp` 以退出�
 `transformers` 4.53.2）。它下载 `IDEA-Research/grounding-dino-tiny`（约 0.7 GB）并把
 `args.model_id` 设成它。License：Apache-2.0。
 
-手动：`uv sync --project envs/detect`，设 `project: envs/detect`（相对 `tools.yaml` 所在目录）。
+手动：任意装有 torch 和 `transformers` 的解释器，设为 `python:`。
 `args.model_id` 不是本地目录时，权重在首次启动时从 Hugging Face hub 下载。
 
 ## detect_grasps
@@ -126,15 +139,24 @@ license 和 checkpoint，所以它们就位之前 `install anygrasp` 以退出�
 workspace 包围盒把抓取引导到某个物体上，返回按分数降序排列的抓取候选。这是抓取**规划**：
 只给位姿，不执行。
 
-**输入：** `depth`（米，`HxW`）；`K`（3x3 内参）；`image`（可选，与深度同尺寸的 RGB，用于上色）；
-`mask`（可选分割 mask，一个与 `HxW` 相同的 `.npy` 路径）配合 `object_id` 引导到单个物体；
-`workspace`（`[xmin, xmax, ymin, ymax, zmin, zmax]`，米，相机系）；`collision_detection`
-（默认 true）；`max_results`（默认 20）。
+**输入：** `depth`（米，`HxW`）；`K`（3x3 内参或内参对象）；`image`（可选，与深度同尺寸的 RGB，
+用于上色）；`mask`（可选分割 mask，一个与 `HxW` 相同的 `.npy` 路径）配合 `object_id` 引导到单个
+物体；`workspace`（`[xmin, xmax, ymin, ymax, zmin, zmax]`，米，在输出坐标系下：相机系，给了
+`camera_pose` 时是 `frame`）；`collision_detection`（默认 true）；`max_results`（默认 20）；
+`distortion`、`camera_pose`、`frame`，同[几何工具](#几何geometry)。
 
 **输出：** `grasps`（`[{score, translation: [x, y, z], rotation: [3x3], width, height,
-depth}]`，相机系，分数降序）；`count`；`grasp_array`（存下的 float32 数组 `[count, 16]` =
+depth}]`，分数降序）；`count`；`grasp_array`（存下的 float32 数组 `[count, 16]` =
 `[score, tx, ty, tz, r00..r22, width, height, depth]`，作为文件路径返回）。没找到抓取不是
 错误：`count` 为 0。
+
+**坐标系和畸变（三个后端相同）：** 深度用和 [`back_project`](#back_project) 同一套代码反投影，
+所以 `distortion`（或 `K` 对象里的 `model`/`coeffs`）会在模型看到点云之前去掉。不给
+`camera_pose` 时，`grasps` 和 `grasp_array` 在相机系（OpenCV 光学系），结果的 `frames` 写
+`camera`。给了 `camera_pose`（拍深度那一刻相机在 `frame` 里的位姿，`target <- camera`）时，
+每个抓取都变到 `frame`：`t' = R_pose t + t_pose`，`R' = R_pose R`，approach 和 closing 轴跟着转；
+`width`、`height`、`depth` 不变，`frames` 写 `grasps: base`（或给的 `frame`）。模型本身仍在
+相机系点云上跑，所以抓取是同一批，只是换了坐标系表达。
 
 **环境：** `hitool install anygrasp --env conda`（只支持 conda：CUDA 扩展要用 conda 装进环境的
 CUDA 12.1 toolkit 和 openblas 编译，uv 提供不了）。它按固定 commit 克隆
@@ -145,11 +167,12 @@ graspnetAPI，再把 SDK 里对应这个 Python 的 `gsnet` 库复制到 `$HITOO
 会说明。耗时较长（光 MinkowskiEngine 就要几十分钟）。
 
 AnyGrasp 库只有在作者为某台机器签发的 license 下才能运行，检测 checkpoint 随 license 一起发。
-获取它们是 `install` 替你做不了的手动步骤；两者就位之前 `install anygrasp` 以退出码 3 结束并打印
+获取它们是 `install` 替你做不了的手动步骤；两者就位之前 `install anygrasp` 以退出码 1 结束并打印
 下面的步骤，`hitool status anygrasp` 也把它们列为未完成：
 
 1. 用 `install` 给出的命令打印本机的 feature ID
-   （`<环境 python> envs/anygrasp/gsnet_tool.py feature-id $HITOOL_HOME/weights/anygrasp`）；
+   （`<环境 python> <env 目录>/gsnet_tool.py feature-id $HITOOL_HOME/weights/anygrasp`，
+   `<env 目录>` 是已安装包里的 `hitool/families/anygrasp/env/`）；
 2. 用它填作者的[表单](https://forms.gle/XVV3Eip8njTYJEBo6)申请；作者通过邮件回复，通常在 5 个
    工作日内；
 3. 把 license 解压到 `$HITOOL_HOME/weights/anygrasp/license/`（`licenseCfg.json` 以及 `.lic`、
@@ -170,8 +193,8 @@ family `contact_graspnet`，工具名相同，输出同样是 `grasps` / `count`
 之间的抓取中心，旋转矩阵 x 列是接近方向，y 列是闭合方向。`height` 和 `depth` 是固定的 Panda
 手指厚度（0.021 m）和中心到指尖距离（0.0088 m）；`width` 是预测的张开宽度。
 
-**输入：** `depth`、`K`、`mask` + `object_id`、`workspace`、`max_results`，同上（没有 `image`
-和 `collision_detection`）。给了 mask 时，在物体周围的一个盒子里预测抓取，只留接触点落在物体
+**输入：** `depth`、`K`、`mask` + `object_id`、`workspace`、`max_results`、`distortion`、
+`camera_pose`、`frame`，同上（没有 `image` 和 `collision_detection`）。给了 mask 时，在物体周围的一个盒子里预测抓取，只留接触点落在物体
 上的；这是推荐用法。不给 mask 时模型看整个场景，分数低且平（大量并列）。
 
 **环境：** `hitool install contact_graspnet`（Python 3.10、torch 2.4.1 配 CUDA 12.1）。它按固定
@@ -195,7 +218,8 @@ Fetch、Schunk WSG 50 和多种多指手等，完整列表见工具描述），�
 `height`、`depth` 是该夹爪固定的扫掠体积张开宽度、手指厚度和半长。
 
 **输入：** `depth`、`K`、`mask` + `object_id`、`workspace`、`collision_detection`、
-`max_results`，同上；另有 `up`：相机系下的世界向上方向，默认取 `args.up`（默认 `[0, -1, 0]`，
+`max_results`、`distortion`、`camera_pose`、`frame`，同上；另有 `up`：相机系下的世界向上方向
+（给了 `camera_pose` 也是相机系），默认取 `args.up`（默认 `[0, -1, 0]`，
 即正立的相机；正对下方的相机用 `[0, 0, -1]`）。请给 mask：GraspGenX 只抓一个物体，不给 mask
 时范围内所有点都算作这个物体，也就没有场景可做碰撞检测。物体有效点少于 100 个时返回
 `count: 0`。
@@ -225,7 +249,8 @@ checkout，`args.checkpoint_dir` 指向放 `gen/` 和 `dis/` 的目录，`args.g
 `calibration_profile_id`、`bundle_id`（可选，原样回到 `metadata` 里）。
 
 **输出：** `depth`（存下的 float32 数组 `[height, width]`，沿相机 z 轴的米数，没有深度处为 0，
-作为文件路径返回）；`valid_mask`（存下的 bool 数组，同尺寸）；`K` 和 `intrinsics`（实际使用的
+作为文件路径返回）；`valid_mask`（存下的 bool 数组，同尺寸）；`confidence`（存下的 float32
+逐像素置信度，越大越好，只在后端给出时才有，MoGe-2 不给）；`K` 和 `intrinsics`（实际使用的
 内参，给定的或估计的）及 `K_source`（`given` / `estimated`）；`image_size`；`depth_units`
 （`metres`）；`valid_depth_ratio`；`depth_stats`（`{min, median, max}`，米）；
 `confidence_semantics`（MoGe-2 不给逐像素置信度，为 `none`）；`metadata`；`preview`（带范围标注的
@@ -271,17 +296,25 @@ prompt 原样传给模型，否则包成 `Point to <prompt>.`）；`reference_im
 [`detect_grasps`](#detect_grasps) 的抓取，还能得到每个放置处的夹爪位姿。候选没有排序（模型没有成功
 分数）；动手前要对照场景检查。
 
-**输入：** 要么 `object_points` 和 `region_points`（相机系下 `(N, 3)` 米，`.npy` 路径或列表；每个至少
+**输入：** 要么 `object_points` 和 `region_points`（`(N, 3)` 米，`.npy` 路径或列表；每个至少
 1024 点，至多 200k 和 500k），要么 `depth`（米）加 `K` 和 `object_mask` / `region_mask`（bool
-mask，或配合 `object_id` / `region_id` 的标签图），二者不能同时给；`grasp`（可选，相机系下
-`{translation, rotation}`）；`num_candidates`（默认 5，1 到 32）；`image`（可选，需要 `K`；用于
-标注图）。
+mask，或配合 `object_id` / `region_id` 的标签图），二者不能同时给；`grasp`（可选，
+`{translation, rotation}`，例如用同一个 `camera_pose` 调 `detect_grasps` 得到的抓取）；
+`num_candidates`（默认 5，1 到 32）；`image`（可选，需要 `K`；用于标注图）；`distortion`、
+`camera_pose`、`frame`，同[几何工具](#几何geometry)。点云、`grasp` 和输出都在相机系，给了
+`camera_pose` 时在 `frame`。
 
 **输出：** `candidates`（`[{transform, rotation, translation, place_grasp}]`：`transform` 是把物体
 当前点变到放置位姿的 4x4；`place_grasp` 只在给了 `grasp` 时出现，是该放置处的夹爪位姿）；`count`；
 `object_points` 和 `region_points`（过滤后实际用到的点数）；`transforms`（存下的 float64 数组
 `[count, 4, 4]`，作为文件路径返回）；`annotated`（给了 `image` 时：每个放置后的物体按各自颜色投影到
-图上）。坐标系：相机系。
+图上）。
+
+**坐标系和畸变：** 深度用和 [`back_project`](#back_project) 同一套代码反投影，畸变会去掉，标注图
+也按同一畸变画。模型在相机系里算。给了 `camera_pose`（`P`，相机在 `frame` 里的位姿）时，点云和
+`grasp` 按 `frame` 给，进模型前变到相机系；每个 `transform` `T` 是一个运动，所以返回的是
+`P T P^-1`（作用在 `frame` 下的点上），`place_grasp` 是 `P` 乘以相机系下放置后的抓取。结果的
+`frames` 写明用的是哪个坐标系。
 
 **环境：** `hitool install anyplace`（Python 3.9、torch 1.13.1 配 CUDA 11.7、PyG 的 torch-scatter
 和 torch-cluster）。它按固定 commit 克隆 [ac-rad/anyplace](https://github.com/ac-rad/anyplace)
@@ -334,7 +367,8 @@ wheel 已经下载不到，放置模型也从不调用它，所以用一个桩�
 三个单帧、无状态的工具，做像素和 3D 点之间的换算。不起模型：只用 CPU 和 numpy，不需要 `python:`。
 每个 worker 跑其中一个。
 
-**相机约定（三个工具共用）：**
+**相机约定（三个工具共用，[`detect_grasps`](#detect_grasps) 和
+[`predict_placement`](#predict_placement) 也一样）：**
 
 - 相机系：OpenCV 光学系，`x` 向右、`y` 向下、`z` 向前，单位米。
 - 像素 `[u, v]`：原点在图像左上角，`u` 向右、`v` 向下，像素中心在整数坐标上。

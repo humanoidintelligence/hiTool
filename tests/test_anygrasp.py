@@ -3,14 +3,11 @@
 import numpy as np
 import pytest
 
-from hitool.families.anygrasp import (
-    AnyGrasp,
-    build_point_cloud,
-    postprocess,
-    resolve_region,
-)
+from hitool.families._grasp import build_point_cloud, postprocess
+from hitool.families.anygrasp.family_anygrasp import AnyGrasp
 from hitool.families.base import get_family
-from hitool.serving.worker import WorkerServer
+from hitool.geometry import resolve_region
+from hitool.worker.server import WorkerServer
 
 H, W = 48, 64
 K = np.array([[100.0, 0, 32.0], [0, 100.0, 24.0], [0, 0, 1.0]])
@@ -59,7 +56,9 @@ def test_registered_and_spec():
     assert schema["required"] == ["depth", "K"]
     assert AnyGrasp.spec.category == "planning"
     assert AnyGrasp.spec.annotations()["readOnlyHint"] is True
-    assert AnyGrasp.spec.frames["grasps"] == "camera"
+    # the grasps' frame depends on camera_pose, so the result says it, not the spec
+    assert "grasps" not in AnyGrasp.spec.frames
+    assert AnyGrasp.spec.frames["depth"] == "camera"
 
 
 def test_build_point_cloud_backprojects_and_filters():
@@ -184,7 +183,7 @@ def make_sdk(tmp_path, license=True):
 def test_use_sdk_dir_puts_it_first_on_sys_path(tmp_path, monkeypatch):
     import sys
 
-    from hitool.families import anygrasp
+    from hitool.families.anygrasp import family_anygrasp as anygrasp
 
     d = make_sdk(tmp_path)
     monkeypatch.setattr(sys, "path", list(sys.path))
@@ -199,7 +198,7 @@ def test_use_sdk_dir_names_what_is_missing(tmp_path, monkeypatch):
     import sys
     import types
 
-    from hitool.families import anygrasp
+    from hitool.families.anygrasp import family_anygrasp as anygrasp
 
     monkeypatch.setattr(sys, "path", list(sys.path))
     with pytest.raises(RuntimeError, match="gsnet.so not found"):
@@ -252,7 +251,7 @@ def test_backend_without_sdk_dir_keeps_sys_path(tmp_path, monkeypatch):
     import sys
     import types
 
-    from hitool.families import anygrasp
+    from hitool.families.anygrasp import family_anygrasp as anygrasp
 
     ckpt = tmp_path / "c.tar"
     ckpt.write_bytes(b"x")

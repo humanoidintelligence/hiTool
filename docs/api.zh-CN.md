@@ -35,7 +35,6 @@ profiles:
   default: [echo]
 gateway:
   transport: stdio
-  output_dir: ./outputs
 ```
 
 **工具条目。** `name` 和 `family` 必填，其余有默认值。
@@ -60,7 +59,7 @@ gateway:
 不指定 profile 时，`up` 启动 `default`（若已定义），否则启动全部工具。
 
 **gateway。** `transport` 是 `stdio` 或 `http`（服务于 `http://<host>:<port>/mcp`）。
-`output_dir` 是存下的数组、叠加图和 worker 日志的去处（默认 `outputs`）。
+`output_dir` 是存下的数组、叠加图和 worker 日志的去处（默认 `$HITOOL_HOME/outputs`，即 `~/.cache/hitool/outputs`）。
 
 ## 命令行
 
@@ -75,6 +74,8 @@ hitool install [NAME ...] [--all] [--env uv|conda] [--no-weights] [--config PATH
                           [--home DIR]
 hitool fetch   [NAME ...] [--all] [--home DIR]
 hitool status  [NAME ...] [--home DIR]
+hitool setup   [NAME ...] [--all] [--config PATH [--profile NAME]] [--env auto|uv|conda]
+               [--no-weights] [--home DIR] [--check | --dry-run] [--yes] [--json]
 ```
 
 - **`list`** — 打印某个配置的工具、profile 和已注册的 family。
@@ -86,9 +87,13 @@ hitool status  [NAME ...] [--home DIR]
 - **`mcp`** — 只跑 gateway，针对已经起好的 worker。`--worker NAME=URL` 让它指向指定 worker
   （可重复）；都不给时，读取正在运行的 `hitool up` 写出的 worker。`--name` 设置 MCP server 名
   （默认 `hitool`；`up --tool` 会设成工具名）。
-- **`install`** — 按 `envs/<env>/` 搭建模型环境（需要 `install` 这个 extra 和源码仓库）；`fetch`
+- **`install`** — 按 `hitool/families/<env>/env/` 搭建模型环境（需要 `install` 这个 extra 和源码仓库）；`fetch`
   只下载源码和权重，`status` 列出已就位的内容。`NAME` 可以是环境或工具。见
   [工具](tools.zh-CN.md#安装)。
+- **`setup`** — 检查本机（GPU、驱动支持的 CUDA、uv / conda / git、磁盘、Hugging Face token、
+  系统依赖），再在询问后安装所给工具或环境的环境，或 `--config` / `--profile` 里 GPU 工具的环境。
+  `--check` 只检查，`--dry-run` 列出每一步，`--yes` 不询问，`--json` 打印一个 JSON 对象。见
+  [快速上手](getting_started.zh-CN.md#安装模型环境)。
 
 HTTP 的 `--host` / `--port` 覆盖配置里的 `gateway.host` / `gateway.port`。
 
@@ -104,7 +109,7 @@ HTTP 的 `--host` / `--port` 覆盖配置里的 `gateway.host` / `gateway.port`�
 | `category` | `perception`（感知）、`planning`（规划）或 `geometry`（几何）。 |
 | `params` | 输入，`ParamSpec` 的元组。 |
 | `outputs` | 输出，`ParamSpec` 的元组。 |
-| `frames` | 把某个输入/输出名映射到它的坐标系（例如 `image`、`map`）。 |
+| `frames` | 把某个输入/输出名映射到它的坐标系（例如 `image`、`map`），只列坐标系固定的名字。坐标系随调用而变的值（几何、抓取和放置工具里，不给 `camera_pose` 是 `camera`，给了是 `frame`）不在这里列，由结果的 `frames` 写明。 |
 
 一个 **`ParamSpec`** 是一个输入或输出：
 
@@ -133,7 +138,7 @@ HTTP 的 `--host` / `--port` 覆盖配置里的 `gateway.host` / `gateway.port`�
 | `message` | 一句人类可读的消息。 |
 | `data` | 数字、字符串和数组。gateway 把大数组存成文件，并作为 MCP 资源发布。 |
 | `files` | 把名字映射到工具写出的文件路径。 |
-| `frames` | 把某个 `data` / `files` / `images` 键映射到它的坐标系。 |
+| `frames` | 把某个 `data` / `files` / `images` 键映射到它的坐标系。接受 `camera_pose` 的工具，不给时写 `camera`，给了时写所给的 `frame`（默认 `base`）。 |
 | `images` | 把名字映射到 PNG 字节；gateway 存下每张，在 `files` 里列出路径，并把预览图作为 MCP 图像块嵌入（长边不超过 1024 px、不超过 200 KB：放得下用 PNG，否则用 JPEG）。 |
 
 用 `ToolResult.success(message="", **data)` 或 `ToolResult.failure(code, message)` 构造。
@@ -155,7 +160,7 @@ HTTP 的 `--host` / `--port` 覆盖配置里的 `gateway.host` / `gateway.port`�
 
 ## 编写一个工具（Family 契约）
 
-一个工具就是 `src/hitool/families/` 下的一个文件：一个按名字注册的 `Family` 子类
+一个工具就是 `src/hitool/families/<模型>/` 文件夹里的一个 `family_<name>.py`：一个按名字注册的 `Family` 子类
 （`hitool.families.base`）。
 
 ```python

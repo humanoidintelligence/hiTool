@@ -14,11 +14,11 @@ tools:
   # Use `python:` for an existing interpreter, or `project:` for a uv project directory
   # (started with `uv run --frozen --project <dir>`).
   #
-  # `hitool install <env>` builds an environment from envs/<env>/, downloads its sources and
-  # weights, and prints the tool entries with `project:` (or `python:` with --env conda) and
-  # every path in `args` filled in; paste them here. With `--config examples/tools.yaml` the
-  # `project:` path is relative to this file. The entries below show the fields for setting
-  # an environment up by hand instead (see docs/tools.md).
+  # `hitool install <env>` builds an environment under $HITOOL_HOME (a uv venv in venvs/<env>,
+  # or a conda prefix in conda/<env> with --env conda), downloads its sources and weights,
+  # and prints the tool entries with `python:` and every path in `args` filled in; paste them
+  # here. The entries below show the fields for setting an environment up by hand instead
+  # (see docs/tools.md).
   #
   # Open-vocabulary instance segmentation from a text prompt (SAM3). `hitool install sam3`
   # (gated weights: request access to facebook/sam3 and log in first). By hand: the sam3
@@ -44,11 +44,11 @@ tools:
   #   args: {checkpoint: /path/to/sam3.pt}   # optional; omit to download from the HF hub
   #
   # Open-vocabulary 2D detection (Grounding DINO via HF transformers). `hitool install
-  # detect`. By hand: `uv sync --project envs/detect` once; the weights are downloaded from
-  # the Hugging Face hub on first start unless model_id is a local directory.
+  # detect`. By hand: any interpreter with torch and transformers; the weights are downloaded
+  # from the Hugging Face hub on first start unless model_id is a local directory.
   # - name: detect
   #   family: detect
-  #   project: ../envs/detect    # relative to this file
+  #   python: /path/to/hitool-home/venvs/detect/bin/python
   #   device: auto
   #   gpu_memory_mb: 3000
   #   args: {model_id: IDEA-Research/grounding-dino-tiny}
@@ -166,4 +166,4 @@ gateway:
   transport: stdio               # or http (serves http://<host>:<port>/mcp)
   host: 127.0.0.1
   port: 8765
-  output_dir: ./outputs          # large arrays and logs go here
+  # output_dir: large arrays, result files and worker logs (default $HITOOL_HOME/outputs)

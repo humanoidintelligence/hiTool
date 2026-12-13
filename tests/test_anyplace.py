@@ -5,7 +5,7 @@ import io
 import numpy as np
 import pytest
 
-from hitool.families.anyplace import (
+from hitool.families.anyplace.family_anyplace import (
     MIN_POINTS,
     AnyPlace,
     check_grasp,

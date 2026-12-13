@@ -38,7 +38,6 @@ profiles:
   default: [echo]
 gateway:
   transport: stdio
-  output_dir: ./outputs
 ```
 
 **Tool entry.** `name` and `family` are required; the rest have defaults.
@@ -65,7 +64,7 @@ every tool.
 
 **Gateway.** `transport` is `stdio` or `http` (served at `http://<host>:<port>/mcp`).
 `output_dir` is where saved arrays, annotated images and worker logs go (default
-`outputs`).
+`$HITOOL_HOME/outputs`, that is `~/.cache/hitool/outputs`).
 
 ## Command line
 
@@ -80,6 +79,8 @@ hitool install [NAME ...] [--all] [--env uv|conda] [--no-weights] [--config PATH
                           [--home DIR]
 hitool fetch   [NAME ...] [--all] [--home DIR]
 hitool status  [NAME ...] [--home DIR]
+hitool setup   [NAME ...] [--all] [--config PATH [--profile NAME]] [--env auto|uv|conda]
+               [--no-weights] [--home DIR] [--check | --dry-run] [--yes] [--json]
 ```
 
 - **`list`** — print the tools, profiles and registered families of a config.
@@ -93,10 +94,15 @@ hitool status  [NAME ...] [--home DIR]
   NAME=URL` points it at a specific worker (repeatable); with none, it reads the workers a
   running `hitool up` wrote. `--name` sets the MCP server name (default `hitool`; `up
   --tool` sets it to the tool name).
-- **`install`** — build model environments from `envs/<env>/` (needs the `install` extra
+- **`install`** — build model environments from `hitool/families/<env>/env/` (needs the `install` extra
   and a source checkout); `fetch` downloads only their sources and weights, `status`
   shows what is in place. A `NAME` is an environment or a tool. See
   [Tools](tools.md#install).
+- **`setup`** — check this computer (GPUs, the driver's CUDA, uv / conda / git, disk, a
+  Hugging Face token, system prerequisites), then install the environments of the named
+  tools or environments, or of the GPU tools of `--config` / `--profile`, after asking.
+  `--check` only checks, `--dry-run` lists every step, `--yes` does not ask, `--json`
+  prints one JSON object. See [Getting started](getting_started.md#install-model-environments).
 
 The HTTP `--host` / `--port` override `gateway.host` / `gateway.port` from the config.
 
@@ -113,7 +119,7 @@ input schema, the `outputSchema`, and the annotations.
 | `category` | `perception`, `planning` or `geometry`. |
 | `params` | Inputs, a tuple of `ParamSpec`. |
 | `outputs` | Outputs, a tuple of `ParamSpec`. |
-| `frames` | Maps an input/output name to its coordinate frame (for example `image`, `map`). |
+| `frames` | Maps an input/output name to its coordinate frame (for example `image`, `map`), for names whose frame is fixed. A value whose frame depends on the call (`camera`, or `frame` when `camera_pose` is given, as in the geometry, grasp and placement tools) is left out here; the result's `frames` name it. |
 
 A **`ParamSpec`** is one input or output:
 
@@ -143,7 +149,7 @@ A tool returns a `ToolResult` (`hitool.result`); it does not raise for expected 
 | `message` | A short human-readable message. |
 | `data` | Numbers, strings and arrays. The gateway saves large arrays to files and publishes them as MCP resources. |
 | `files` | Maps a name to a file path the tool wrote. |
-| `frames` | Maps a `data` / `files` / `images` key to its coordinate frame. |
+| `frames` | Maps a `data` / `files` / `images` key to its coordinate frame. The tools that take `camera_pose` say `camera` without it and the given `frame` (default `base`) with it. |
 | `images` | Maps a name to PNG bytes; the gateway saves each, lists the path in `files`, and embeds a preview as an MCP image block (long side at most 1024 px, at most 200 KB: PNG if it fits, else JPEG). |
 
 Build one with `ToolResult.success(message="", **data)` or
@@ -166,7 +172,7 @@ Build one with `ToolResult.success(message="", **data)` or
 
 ## Writing a tool (the Family contract)
 
-A tool is one file under `src/hitool/families/`: a `Family` subclass
+A tool is a `family_<name>.py` file in its folder under `src/hitool/families/<model>/`: a `Family` subclass
 (`hitool.families.base`) registered by name.
 
 ```python

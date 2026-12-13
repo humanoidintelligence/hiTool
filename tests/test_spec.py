@@ -113,7 +113,7 @@ def test_result_roundtrip_and_codes():
 
 
 def test_result_images_roundtrip_over_protocol():
-    from hitool import protocol
+    from hitool.worker import protocol
 
     r = ToolResult.success("x", images={"annotated": b"\x89PNG..."})
     back = ToolResult.from_dict(protocol.unpack(protocol.pack(r.to_dict())))

@@ -11,7 +11,7 @@ pytest.importorskip("PIL")
 from PIL import Image
 
 from hitool.families.base import get_family
-from hitool.families.moge import (
+from hitool.families.moge.family_moge import (
     K_from_normalized,
     MoGe,
     colorize,
@@ -19,7 +19,7 @@ from hitool.families.moge import (
     postprocess,
 )
 from hitool.images import is_png
-from hitool.serving.worker import WorkerServer
+from hitool.worker.server import WorkerServer
 
 W, H = 64, 48
 K_GIVEN = [[50.0, 0.0, 31.0], [0.0, 51.0, 23.0], [0.0, 0.0, 1.0]]

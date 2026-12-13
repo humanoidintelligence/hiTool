@@ -2,8 +2,9 @@
 
 [English](./add_a_tool.md) | **简体中文**
 
-一个工具就是 [`src/hitool/families/`](../src/hitool/families/) 下的一个文件：一个 `Family`
-子类，带 `spec`（名字、类别、输入输出 schema）、`load()` 和 `run(**inputs)`，按名字注册。
+一个工具就是 [`src/hitool/families/`](../src/hitool/families/) 下的一个文件夹，例如
+`families/my_model/family_my_tool.py`（要单独环境的模型在旁边另有 `env/` 文件夹，见[工具](tools.zh-CN.md)）。
+文件里是一个 `Family` 子类，带 `spec`（名字、类别、输入输出 schema）、`load()` 和 `run(**inputs)`，按名字注册。
 重依赖放进 `load()`，这样 `hitool` 无需它们也能 import，缺环境时报错清晰。把该工具加进
 `tools.yaml`，写上它的环境（`python:` 或 `project:`）和资源（`device`、`gpu_memory_mb`），
 并列进某个 profile。gateway 无需改动：MCP 工具列表、它的 schema 和只读注解都来自 spec。

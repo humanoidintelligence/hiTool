@@ -1,6 +1,7 @@
 """Install model environments, upstream sources and weights: ``hitool install | fetch | status``.
 
-Each model environment is a directory ``envs/<env>/`` of the hiTool checkout holding a
+Each model environment is the ``env/`` directory of its family folder,
+``hitool/families/<env>/env/`` (the env name is the folder name), holding a
 manifest ``hitool-env.toml`` (tools, upstream sources, weights, build and manual steps,
 the ``args`` of the tools), a uv project (``pyproject.toml`` + ``uv.lock``) and a conda
 ``environment.yml``. Everything downloaded goes under the install root
@@ -8,9 +9,13 @@ the ``args`` of the tools), a uv project (``pyproject.toml`` + ``uv.lock``) and 
 
     src/<name>/       upstream source checkouts, at the pinned commit
     weights/<name>/   weights (Hugging Face snapshots or single files)
+    venvs/<env>/      uv environments (``--env uv``, the default)
     conda/<env>/      conda environment prefixes (``--env conda``)
+    build/            copies of local packages that a build step pip-installs
 
-The uv environment is ``envs/<env>/.venv``, the one ``uv run --project envs/<env>`` uses.
+Nothing is written into the package. The uv projects take hitool itself from the source
+checkout, so building an environment needs a checkout (``pip install -e <checkout>``) until
+hitool is on PyPI.
 A manifest may limit the kinds it supports (``envs = ["conda"]``, with ``envs_note`` saying
 why); asking for another kind fails before anything is downloaded.
 
@@ -19,8 +24,11 @@ matches the manifest, a conda prefix built from the same ``environment.yml`` and
 step whose ``check`` passes are skipped. Nothing here touches the network on import;
 ``huggingface_hub`` is imported only when weights are downloaded.
 
-Exit codes of :func:`install`: 0 ready, 1 a step failed (:class:`InstallError`), 3 every
-automatic step is done but a ``[[manual]]`` step is still unmet.
+Exit codes (the same for ``install``, ``fetch``, ``status`` and ``setup``): 0 ready; 1
+something required is missing or a step failed (:class:`InstallError`), also when every
+automatic step is done but a ``[[manual]]`` step is still unmet; 2 a bad argument
+(:class:`UsageError`: an unknown tool or environment, an ``--env`` the environment does
+not support, a bad config).
 """
 
 from __future__ import annotations
@@ -42,8 +50,10 @@ MANIFEST = "hitool-env.toml"
 HOME_ENV = "HITOOL_HOME"
 DEFAULT_HOME = "~/.cache/hitool"
 ENV_KINDS = ("uv", "conda")
-#: Exit code when the automatic steps are done but a manual step is unmet.
-EXIT_MANUAL = 3
+#: Exit codes: ready; something required missing or failed; a bad argument.
+EXIT_OK = 0
+EXIT_FAIL = 1
+EXIT_USAGE = 2
 
 WEIGHTS_STAMP = ".hitool-weights.json"
 CONDA_STAMP = ".hitool-environment.sha256"
@@ -54,8 +64,8 @@ _SHA256_RE = re.compile(r"^[0-9a-f]{64}$")
 _PLACEHOLDER_RE = re.compile(r"\{(env_dir|python|home|src:[^{}]+|weights:[^{}]+)\}")
 _BRANCHES = {"main", "master", "HEAD"}
 
-_TOP_KEYS = {"name", "tools", "families", "python", "gpu", "gpu_memory_mb", "envs",
-             "envs_note", "sources", "weights", "build", "manual", "args"}
+_TOP_KEYS = {"name", "tools", "families", "python", "gpu", "gpu_memory_mb", "cuda", "envs",
+             "envs_note", "sources", "weights", "build", "manual", "system", "args"}
 _SOURCE_KEYS = {"name", "url", "commit", "install", "license", "notice"}
 _HF_KEYS = {"name", "repo_id", "repo_type", "revision", "allow_patterns", "gated", "license",
             "notice"}
@@ -66,6 +76,11 @@ _MANUAL_KEYS = {"name", "check", "instructions"}
 
 class InstallError(RuntimeError):
     """A manifest is invalid, a name is unknown, or an install step failed."""
+
+
+class UsageError(InstallError):
+    """A bad argument: an unknown name, names and ``--all`` together, an unsupported
+    ``--env``. The commands exit with :data:`EXIT_USAGE`."""
 
 
 # --------------------------------------------------------------------------- manifest
@@ -137,6 +152,12 @@ class Manifest:
     weights: list[Weights] = field(default_factory=list)
     build: list[Step] = field(default_factory=list)
     manual: list[Step] = field(default_factory=list)
+    #: ``[[system]]``: host prerequisites (e.g. a compiler), checked on the host before the
+    #: environment is built; never installed, their ``instructions`` say what to run.
+    system: list[Step] = field(default_factory=list)
+    #: The CUDA version of the environment's torch wheels (``cuda = "12.8"``); the NVIDIA
+    #: driver must support at least this version. ``None``: not checked.
+    cuda: str | None = None
     args: dict[str, Any] = field(default_factory=dict)
 
     def family_of(self, tool: str) -> str:
@@ -287,9 +308,9 @@ def parse_manifest(raw: Any, env_dir: Path) -> Manifest:
     where = str(env_dir / MANIFEST)
     raw = _keys(raw, _TOP_KEYS, where)
     name = _name(raw, where)
-    if name != env_dir.name:
-        raise InstallError(f"{where}: name {name!r} must equal the directory name "
-                           f"{env_dir.name!r}")
+    if name != env_dir.parent.name:
+        raise InstallError(f"{where}: name {name!r} must equal the family folder name "
+                           f"{env_dir.parent.name!r}")
     tools = _str_list(raw.get("tools"), f"{where}: tools")
     families = _str_list(raw.get("families"), f"{where}: families")
     if len(families) != len(tools):
@@ -306,13 +327,16 @@ def parse_manifest(raw: Any, env_dir: Path) -> Manifest:
     args = raw.get("args", {})
     if not isinstance(args, dict):
         raise InstallError(f"{where}: args must be a table")
+    cuda = raw.get("cuda")
+    if cuda is not None and (not isinstance(cuda, str) or not re.match(r"^\d+\.\d+$", cuda)):
+        raise InstallError(f"{where}: cuda must be a version string such as \"12.8\"")
     envs = _str_list(raw.get("envs", list(ENV_KINDS)), f"{where}: envs")
     if any(k not in ENV_KINDS for k in envs) or len(set(envs)) != len(envs):
         raise InstallError(f"{where}: envs must list some of {', '.join(ENV_KINDS)}, "
                            "each once")
     m = Manifest(
         name=name, env_dir=env_dir, tools=tools, families=families, python=python,
-        gpu=_bool(raw, "gpu", where), args=args, envs=envs,
+        gpu=_bool(raw, "gpu", where), args=args, envs=envs, cuda=cuda,
         envs_note=_str(raw, "envs_note", where, required=False) or "",
         gpu_memory_mb=_parse_gpu_memory(raw.get("gpu_memory_mb"), tools, where),
         sources=[_parse_source(s, f"{where}: sources[{i}]")
@@ -323,6 +347,8 @@ def parse_manifest(raw: Any, env_dir: Path) -> Manifest:
                for i, b in enumerate(_tables(raw, "build", where))],
         manual=[_parse_step(s, f"{where}: manual[{i}]", manual=True)
                 for i, s in enumerate(_tables(raw, "manual", where))],
+        system=[_parse_step(s, f"{where}: system[{i}]", manual=True)
+                for i, s in enumerate(_tables(raw, "system", where))],
     )
     for kind, items in (("sources", m.sources), ("weights", m.weights)):
         names = [x.name for x in items]
@@ -335,8 +361,9 @@ def parse_manifest(raw: Any, env_dir: Path) -> Manifest:
 def _check_placeholders(m: Manifest, where: str) -> None:
     """Every ``{src:x}`` / ``{weights:x}`` names a declared source / weights entry."""
     known = {f"src:{s.name}" for s in m.sources} | {f"weights:{w.name}" for w in m.weights}
-    texts = [s.run or "" for s in m.build] + [s.check or "" for s in m.build + m.manual]
-    texts += [s.instructions for s in m.manual] + _strings(m.args)
+    texts = [s.run or "" for s in m.build]
+    texts += [s.check or "" for s in m.build + m.manual + m.system]
+    texts += [s.instructions for s in m.manual + m.system] + _strings(m.args)
     for text in texts:
         for key in _PLACEHOLDER_RE.findall(text):
             if ":" in key and key not in known:
@@ -373,23 +400,37 @@ def load_manifest(env_dir: str | Path) -> Manifest:
 # --------------------------------------------------------------------------- names, paths
 
 
+def families_dir() -> Path:
+    """``hitool/families/`` of this package; each ``<env>/env/`` in it is one environment."""
+    return Path(__file__).resolve().parent / "families"
+
+
+def checkout_root() -> Path | None:
+    """The hiTool source checkout this package runs from, or None (a plain pip install)."""
+    root = Path(__file__).resolve().parents[2]
+    try:
+        text = (root / "pyproject.toml").read_text(encoding="utf-8")
+    except OSError:
+        return None
+    return root if re.search(r'^name\s*=\s*"hitool"', text, re.MULTILINE) else None
+
+
 def repo_root() -> Path:
-    """The hiTool checkout this package runs from (``envs/`` lives there)."""
-    return Path(__file__).resolve().parents[2]
-
-
-def envs_dir(root: Path | None = None) -> Path:
-    path = (root or repo_root()) / "envs"
-    if not path.is_dir():
-        raise InstallError(f"{path} not found: hitool install runs from a hiTool source "
-                           "checkout (pip install -e <checkout>), which holds envs/<env>/")
-    return path
+    """The source checkout; raises :class:`InstallError` when hitool is not run from one."""
+    root = checkout_root()
+    if root is None:
+        raise InstallError("model environments are built from a hiTool source checkout until "
+                           "hitool is on PyPI: clone "
+                           "https://github.com/humanoidintelligence/hiTool, "
+                           "pip install -e <checkout>, then run hitool install again")
+    return root
 
 
 def all_manifests(root: Path | None = None) -> list[Manifest]:
-    """Every ``envs/*/hitool-env.toml`` of the checkout, sorted by env name."""
-    return [load_manifest(d) for d in sorted(envs_dir(root).iterdir())
-            if (d / MANIFEST).is_file()]
+    """Every ``<root>/*/env/hitool-env.toml`` (default: the package's families), by name."""
+    root = root or families_dir()
+    return [load_manifest(d / "env") for d in sorted(root.iterdir())
+            if (d / "env" / MANIFEST).is_file()]
 
 
 def home_dir(home: str | Path | None = None) -> Path:
@@ -407,10 +448,10 @@ def resolve(names: Sequence[str], manifests: Sequence[Manifest], all_: bool = Fa
     """
     if all_:
         if names:
-            raise InstallError("give tool names or --all, not both")
+            raise UsageError("give tool names or --all, not both")
         return list(manifests)
     if not names:
-        raise InstallError("name a tool or an environment, or pass --all; known "
+        raise UsageError("name a tool or an environment, or pass --all; known "
                            "environments: " + ", ".join(m.name for m in manifests))
     picked: list[str] = []
     for name in names:
@@ -418,16 +459,16 @@ def resolve(names: Sequence[str], manifests: Sequence[Manifest], all_: bool = Fa
         if not hits and config_tools and name in config_tools:
             hits = [m for m in manifests if config_tools[name] in m.families]
             if not hits:
-                raise InstallError(f"tool {name!r} of the config has family "
+                raise UsageError(f"tool {name!r} of the config has family "
                                    f"{config_tools[name]!r}, which no environment provides")
         if not hits:
             hits = [m for m in manifests if name in m.tools]
         if len(hits) > 1:
-            raise InstallError(f"{name!r} is provided by several environments; name one of: "
+            raise UsageError(f"{name!r} is provided by several environments; name one of: "
                                + ", ".join(m.name for m in hits))
         if not hits:
             tools = sorted({t for m in manifests for t in m.tools})
-            raise InstallError(f"unknown tool or environment {name!r}; environments: "
+            raise UsageError(f"unknown tool or environment {name!r}; environments: "
                                + ", ".join(m.name for m in manifests)
                                + "; tools: " + ", ".join(tools))
         if hits[0].name not in picked:
@@ -435,11 +476,9 @@ def resolve(names: Sequence[str], manifests: Sequence[Manifest], all_: bool = Fa
     return [m for m in manifests if m.name in picked]
 
 
-def uv_python(m: Manifest) -> Path:
-    """The interpreter of the uv environment (honours ``UV_PROJECT_ENVIRONMENT``)."""
-    venv = os.environ.get("UV_PROJECT_ENVIRONMENT")
-    root = (m.env_dir / venv) if venv else m.env_dir / ".venv"
-    return Path(root).expanduser() / "bin" / "python"
+def uv_venv(m: Manifest, home: Path) -> Path:
+    """The uv environment of ``m``: ``<home>/venvs/<env>``."""
+    return home / "venvs" / m.name
 
 
 def conda_prefix(m: Manifest, home: Path) -> Path:
@@ -447,7 +486,8 @@ def conda_prefix(m: Manifest, home: Path) -> Path:
 
 
 def env_python(m: Manifest, home: Path, kind: str) -> Path:
-    return uv_python(m) if kind == "uv" else conda_prefix(m, home) / "bin" / "python"
+    prefix = uv_venv(m, home) if kind == "uv" else conda_prefix(m, home)
+    return prefix / "bin" / "python"
 
 
 def placeholders(m: Manifest, home: Path, kind: str) -> dict[str, str]:
@@ -844,7 +884,7 @@ def check_kind(m: Manifest, kind: str) -> None:
     """Raise :class:`InstallError` if ``m`` cannot be installed as a ``kind`` environment."""
     if kind not in m.envs:
         note = f" {m.envs_note}" if m.envs_note else ""
-        raise InstallError(f"environment {m.name} supports only --env {' / '.join(m.envs)}, "
+        raise UsageError(f"environment {m.name} supports only --env {' / '.join(m.envs)}, "
                            f"not --env {kind}.{note}")
 
 
@@ -866,7 +906,8 @@ def build_uv(m: Manifest, home: Path) -> None:
     step = f"env {m.name} (uv)"
     if not (m.env_dir / "uv.lock").is_file():
         raise InstallError(f"{step}: {m.env_dir / 'uv.lock'} not found")
-    run([find_exe("uv"), "sync", "--frozen", "--project", str(m.env_dir)], step)
+    env = dict(os.environ, UV_PROJECT_ENVIRONMENT=str(uv_venv(m, home)))
+    run([find_exe("uv"), "sync", "--frozen", "--project", str(m.env_dir)], step, env=env)
 
 
 def build_conda(m: Manifest, home: Path, root: Path) -> None:
@@ -919,22 +960,34 @@ def manual_met(m: Manifest, step: Step, home: Path, kind: str) -> bool:
                   env=step_env(m, home, kind))
 
 
+def system_met(m: Manifest, step: Step, home: Path, kind: str) -> bool:
+    """Whether a ``[[system]]`` check passes; it runs on the host, not in the environment."""
+    values = placeholders(m, home, kind)
+    return passes(fill(str(step.check), values, shell=True), cwd=m.env_dir)
+
+
+def unmet_system(m: Manifest, home: Path, kind: str) -> list[Step]:
+    """The ``[[system]]`` steps of ``m`` whose check fails on this computer."""
+    return [s for s in m.system if not system_met(m, s, home, kind)]
+
+
+def system_message(m: Manifest, steps: Sequence[Step], home: Path, kind: str) -> str:
+    values = placeholders(m, home, kind)
+    return "; ".join(f"{s.name}: {fill(s.instructions, values)}" for s in steps)
+
+
 # --------------------------------------------------------------------------- commands
 
 
-def snippet(m: Manifest, home: Path, kind: str, config_dir: Path | None = None) -> str:
-    """A ``tools:`` block for ``tools.yaml`` with the env and every path filled in."""
+def snippet(m: Manifest, home: Path, kind: str) -> str:
+    """A ``tools:`` block for ``tools.yaml`` with the env's python and every path filled in."""
     import yaml
 
     values = placeholders(m, home, kind)
-    if kind == "uv":
-        project = Path(os.path.relpath(m.env_dir, config_dir)) if config_dir else m.env_dir
-        where: dict[str, Any] = {"project": project.as_posix()}
-    else:
-        where = {"python": str(env_python(m, home, kind))}
     tools = []
     for tool in m.tools:
-        entry: dict[str, Any] = {"name": tool, "family": m.family_of(tool), **where,
+        entry: dict[str, Any] = {"name": tool, "family": m.family_of(tool),
+                                 "python": str(env_python(m, home, kind)),
                                  "device": "auto" if m.gpu else "cpu"}
         if tool in m.gpu_memory_mb:
             entry["gpu_memory_mb"] = m.gpu_memory_mb[tool]
@@ -942,28 +995,29 @@ def snippet(m: Manifest, home: Path, kind: str, config_dir: Path | None = None) 
             entry["args"] = fill_args(m.args, values)
         tools.append(entry)
     text = yaml.safe_dump({"tools": tools}, sort_keys=False, default_flow_style=False)
-    head = f"# {m.name} ({kind}); paste under tools: in tools.yaml"
-    if kind == "uv" and os.environ.get("UV_PROJECT_ENVIRONMENT"):
-        head += "\n# the workers need UV_PROJECT_ENVIRONMENT set as it is now"
-    if kind == "uv" and not config_dir:
-        head += "\n# project is absolute; a relative one is read from the tools.yaml directory"
-    return f"{head}\n{text}"
+    return f"# {m.name} ({kind}); paste under tools: in tools.yaml\n{text}"
 
 
 def install(manifests: Iterable[Manifest], home: Path, kind: str = "uv",
-            weights: bool = True, config_dir: Path | None = None,
-            root: Path | None = None) -> int:
+            weights: bool = True, root: Path | None = None, print_snippet: bool = True) -> int:
     """Install every manifest: sources, weights, the environment, builds; check manual steps.
 
-    Returns 0 when ready, :data:`EXIT_MANUAL` when a ``[[manual]]`` step is unmet. Raises
-    :class:`InstallError` (naming the step and command) when an automatic step fails.
+    Returns :data:`EXIT_OK` when ready, :data:`EXIT_FAIL` when a ``[[manual]]`` step is
+    unmet. Raises
+    :class:`InstallError` (naming the step and command) when an automatic step fails, or
+    before anything is done when a ``[[system]]`` step is unmet.
     """
     if kind not in ENV_KINDS:
-        raise InstallError(f"--env must be one of {', '.join(ENV_KINDS)}")
+        raise UsageError(f"--env must be one of {', '.join(ENV_KINDS)}")
     root = root or repo_root()
     manifests = list(manifests)
     for m in manifests:
         check_kind(m, kind)
+    for m in manifests:
+        missing = unmet_system(m, home, kind)
+        if missing:
+            raise InstallError(f"environment {m.name} needs on this computer (hitool does not "
+                               f"install these): {system_message(m, missing, home, kind)}")
     unmet: list[tuple[Manifest, Step]] = []
     snippets = []
     for m in manifests:
@@ -987,16 +1041,17 @@ def install(manifests: Iterable[Manifest], home: Path, kind: str = "uv",
             else:
                 unmet.append((m, step))
                 log(f"manual {step.name}: NOT DONE. {fill(step.instructions, placeholders(m, home, kind))}")
-        snippets.append(snippet(m, home, kind, config_dir))
-    print("\n".join(snippets), flush=True)
+        snippets.append(snippet(m, home, kind))
+    if print_snippet:
+        print("\n".join(snippets), flush=True)
     if unmet:
         log("installed, but these manual steps are not done (the tools will not start "
             "until they are):")
         for m, step in unmet:
             log(f"  {m.name}: {step.name}: {fill(step.instructions, placeholders(m, home, kind))}")
         log("check again with `hitool status`")
-        return EXIT_MANUAL
-    return 0
+        return EXIT_FAIL
+    return EXIT_OK
 
 
 def fetch(manifests: Iterable[Manifest], home: Path) -> int:
@@ -1051,6 +1106,12 @@ def status_lines(m: Manifest, home: Path) -> tuple[list[str], bool]:
                 good &= ready
                 lines.append(f"  build ({kind}) {b.name:<14} {ok if ready else 'missing'}")
     kind = kinds[0] if kinds else m.envs[0]
+    for step in m.system:
+        ready = system_met(m, step, home, kind)
+        good &= ready
+        lines.append(f"  system {step.name:<20} {ok if ready else 'MISSING'}")
+        if not ready:
+            lines.append(f"      {fill(step.instructions, placeholders(m, home, kind))}")
     for step in m.manual:
         ready = manual_met(m, step, home, kind)
         good &= ready

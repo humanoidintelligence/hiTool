@@ -15,10 +15,10 @@ pytest.importorskip("mcp")
 from mcp import MCPError
 from mcp.client import Client
 
-from hitool.families.back_project import BackProject
-from hitool.families.echo import Echo
-from hitool.gateway.server import Gateway, build_server
-from hitool.serving.worker import WorkerServer
+from hitool.families.back_project.family_back_project import BackProject
+from hitool.families.echo.family_echo import Echo
+from hitool.gateway import Gateway, build_server
+from hitool.worker.server import WorkerServer
 
 ENVELOPE = {"ok", "code", "message", "data", "frames"}
 INLINE_MAX = 8
@@ -255,14 +255,19 @@ def test_K_object_through_prepare():
 
 
 def test_K_object_in_grasp_and_placement_families():
-    from hitool.families import anygrasp, anyplace
-    from hitool.families.contact_graspnet import ContactGraspNet
+    from hitool.families import _grasp
+    from hitool.families.anyplace import family_anyplace as anyplace
+    from hitool.families.contact_graspnet.family_contact_graspnet import ContactGraspNet
 
-    assert np.array_equal(anygrasp._check_K(K_OBJECT, (8, 8)), np.array(K))
-    assert np.array_equal(anyplace._check_K(K_OBJECT, np.ones((8, 8))), np.array(K))
+    assert np.array_equal(_grasp.check_K(K_OBJECT, (8, 8)), np.array(K))
+    Kp, dist = anyplace._check_K(K_OBJECT, np.ones((8, 8)))
+    assert np.array_equal(Kp, np.array(K)) and dist.is_none
     with pytest.raises(ValueError, match="8x8 image"):
-        anygrasp._check_K(K_OBJECT, (48, 64))
+        _grasp.check_K(K_OBJECT, (48, 64))
     assert {"type": "array"} in ContactGraspNet.spec.input_schema()["properties"]["K"]["anyOf"]
-    # no distortion param: prepare() passes the object on, run() reads it via _check_K
-    inp = ContactGraspNet().prepare({"depth": np.ones((8, 8)), "K": K_OBJECT})
-    assert inp["K"] == K_OBJECT
+    # with a distortion param, prepare() splits the object into K + distortion, as for the
+    # geometry tools
+    obj = {**K_OBJECT, "model": "brown_conrady", "coeffs": [0.1, 0, 0, 0, 0]}
+    inp = ContactGraspNet().prepare({"depth": np.ones((8, 8)), "K": obj})
+    assert np.array_equal(inp["K"], np.array(K))
+    assert inp["distortion"] == {"model": "brown_conrady", "coeffs": [0.1, 0, 0, 0, 0]}

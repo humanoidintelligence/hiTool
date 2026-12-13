@@ -72,7 +72,7 @@
 
 <rect x="60" y="358" width="488" height="48" rx="5" fill="#ffffff" stroke="#9aa7ac" stroke-width="1.4"/>
 <text x="76" y="378" class="b">worker · one model, one environment</text>
-<text x="76" y="396" class="s">families/&lt;tool&gt;.py: load() / run(**inputs); heavy deps imported in load()</text>
+<text x="76" y="396" class="s">families/&lt;model&gt;/family_&lt;name&gt;.py: load() / run(); heavy deps in load()</text>
 
 <rect x="60" y="414" width="236" height="44" rx="5" fill="#ffffff" stroke="#9aa7ac" stroke-width="1.4"/>
 <text x="178" y="432" text-anchor="middle" class="b">segment (SAM3)</text>

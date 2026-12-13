@@ -25,28 +25,29 @@ paths. For how to run these see the [README](../README.md#quick-start) and
 | [`measure_mask`](#measure_mask) | geometry | CPU (numpy) | ready |
 | [`echo`](#echo) | perception | CPU | ready (test stand-in) |
 
-Designed but not in 0.0.2: collision-aware trajectory planning (cuRobo-style).
+Designed but not in 0.0.3: collision-aware trajectory planning (cuRobo-style).
 
 ## Install
 
 The GPU tools each run in their own environment. `hitool install <env>` builds it from the
-manifest `envs/<env>/hitool-env.toml` of the source checkout (install hiTool with
-`pip install -e '.[install]'`):
+manifest `hitool/families/<env>/env/hitool-env.toml` that ships in the package. Until
+hitool is on PyPI this needs a source checkout (`pip install -e '.[install]'`), because the
+environment takes hiTool itself from it:
 
 1. clones the upstream sources the environment needs, at a pinned commit, into
    `$HITOOL_HOME/src/<name>/`;
 2. downloads the weights, at a pinned revision, into `$HITOOL_HOME/weights/<name>/`
    (skipped with `--no-weights`; `hitool fetch` does steps 1 and 2 only);
-3. builds the environment: `uv sync --frozen` of `envs/<env>/` into `envs/<env>/.venv`
-   (default, `--env uv`), or a conda prefix `$HITOOL_HOME/conda/<env>/` from
-   `envs/<env>/environment.yml` (`--env conda`) with hiTool installed into it;
+3. builds the environment: `uv sync --frozen` of the env's uv project into
+   `$HITOOL_HOME/venvs/<env>/` (default, `--env uv`), or a conda prefix
+   `$HITOOL_HOME/conda/<env>/` from its `environment.yml` (`--env conda`) with hiTool
+   installed into it;
 4. runs the environment's build steps, if any;
-5. prints a `tools:` block for `tools.yaml`, with `project:` (uv) or `python:` (conda),
-   `device` and `args` filled in.
+5. prints a `tools:` block for `tools.yaml`, with the environment's `python:`, `device`
+   and `args` filled in.
 
 `$HITOOL_HOME` defaults to `~/.cache/hitool`; `--home DIR` overrides it for `install`,
-`fetch` and `status`. If `UV_PROJECT_ENVIRONMENT` is set, uv builds the environment there
-instead of `.venv`, and the workers need the same variable. Every step is skipped when it
+`fetch` and `status`. Nothing is written into the package. Every step is skipped when it
 is already done, so running `install` again is cheap. `hitool status [env...]` shows, per
 environment, which environments, sources and weights are in place, with each weight's
 license.
@@ -54,9 +55,25 @@ license.
 `install` prints the license, and a notice when there is one, before downloading each
 source or weight. The notices are summarized under each tool's **Environment** below.
 
-Exit codes: 0 ready; 1 a step failed (the message names the step and the command); 3 the
-automatic steps are done but a manual step (for example accepting a license) is not.
-`status` returns 0 when everything named is ready, 1 otherwise.
+Exit codes, the same for `install`, `fetch`, `status` and `setup`: 0 ready; 1 a step
+failed (the message names the step and the command) or something is still missing, also
+when only a manual step (for example accepting a license) is left; 2 a bad argument (an
+unknown tool or environment, an `--env` the environment does not support, a bad config).
+
+A manifest may also declare two checks of this computer. `cuda = "12.8"` is the CUDA
+version of the environment's torch wheels; `hitool setup` warns when the NVIDIA driver
+supports an older one. `[[system]]` steps (`name`, `check`, `instructions`) are host
+prerequisites, checked on the host before the environment is built: when one is unmet,
+`install` stops at the start with exit 1 and prints its `instructions` (for example
+`sudo apt install gcc-10 g++-10`); hiTool never installs them. Only `anygrasp` has one
+for now: gcc 12 or older.
+
+`hitool setup` runs all of this as one command: it picks the environments from tool
+names, environment names or `--config tools.yaml --profile NAME`, checks this computer
+(GPUs, the driver's CUDA, `uv` / `conda` / `git`, disk, the HF token, `[[system]]`), then
+installs each one after asking (`--yes` does not ask; without a terminal it only
+checks). `--check` only checks, `--dry-run` lists every step, `--json` prints the schema 1
+report for an agent. See [Getting started](getting_started.md#install-model-environments).
 
 Gated weights: request access on the Hugging Face page, then `hf auth login` or set
 `HF_TOKEN`. With `HF_ENDPOINT` set to a mirror, public weights come from the mirror
@@ -66,7 +83,7 @@ gated weights are downloaded only from huggingface.co, so unset `HF_ENDPOINT` fo
 `detect_grasps` has one environment per backend: name `anygrasp`, `contact_graspnet` or
 `graspgenx`, or pass `--config tools.yaml` to resolve the tool through its `family:`.
 `anygrasp` needs a license and checkpoint you obtain yourself for each machine, so
-`install anygrasp` exits with code 3 until they are in place (see
+`install anygrasp` exits with code 1 until they are in place (see
 [detect_grasps](#detect_grasps)).
 
 ## segment
@@ -139,9 +156,8 @@ Open-vocabulary 2D detection with Grounding DINO: find objects named in text, as
 torch 2.7.1, `transformers` 4.53.2). It downloads `IDEA-Research/grounding-dino-tiny` (about 0.7 GB) and sets
 `args.model_id` to it. License: Apache-2.0.
 
-By hand: `uv sync --project envs/detect` and set `project: envs/detect` (relative to the
-`tools.yaml` directory). Without a local `args.model_id` the weights download from the
-Hugging Face hub on first start.
+By hand: any interpreter with torch and `transformers`, set as `python:`. Without a local
+`args.model_id` the weights download from the Hugging Face hub on first start.
 
 ## detect_grasps
 
@@ -152,15 +168,28 @@ Back-projects the depth to a camera-frame point cloud, optionally steers to one 
 a segmentation mask or a workspace box, and returns grasp candidates sorted by score. This
 is grasp *planning*: it returns poses and executes nothing.
 
-**Inputs:** `depth` (metres, `HxW`); `K` (3x3 intrinsics); `image` (optional RGB the same
-size, for colour); `mask` (optional segmentation mask, a `.npy` path the same `HxW`) with
-`object_id` to steer to one object; `workspace` (`[xmin, xmax, ymin, ymax, zmin, zmax]` in
-metres, camera frame); `collision_detection` (default true); `max_results` (default 20).
+**Inputs:** `depth` (metres, `HxW`); `K` (3x3 intrinsics or an intrinsics object);
+`image` (optional RGB the same size, for colour); `mask` (optional segmentation mask, a
+`.npy` path the same `HxW`) with `object_id` to steer to one object; `workspace`
+(`[xmin, xmax, ymin, ymax, zmin, zmax]` in metres, in the output frame: camera, or `frame`
+with `camera_pose`); `collision_detection` (default true); `max_results` (default 20);
+`distortion`, `camera_pose`, `frame` as in the [geometry tools](#geometry).
 
 **Outputs:** `grasps` (`[{score, translation: [x, y, z], rotation: [3x3], width, height,
-depth}]` in the camera frame, score descending); `count`; `grasp_array` (saved float32 array
-`[count, 16]` = `[score, tx, ty, tz, r00..r22, width, height, depth]`, returned as a file
-path). Finding no grasp is not an error: `count` is 0.
+depth}]`, score descending); `count`; `grasp_array` (saved float32 array `[count, 16]` =
+`[score, tx, ty, tz, r00..r22, width, height, depth]`, returned as a file path). Finding no
+grasp is not an error: `count` is 0.
+
+**Frames and distortion (all three backends):** the depth is back-projected with the same
+code as [`back_project`](#back_project), so a `distortion` (or `model`/`coeffs` in a `K`
+object) is undone before the model sees the cloud. Without `camera_pose`, `grasps` and
+`grasp_array` are in the camera frame (OpenCV optical frame) and the result's `frames` say
+`camera`. With `camera_pose` (the camera's pose in `frame` when the depth was taken,
+`target <- camera`), each grasp is moved to `frame`: `t' = R_pose t + t_pose` and
+`R' = R_pose R`, so the approach and closing axes turn with it; `width`, `height` and
+`depth` stay as they are, and `frames` say `grasps: base` (or the `frame` given). The model
+itself still runs on the camera-frame cloud, so the grasps are the same, only expressed in
+another frame.
 
 **Environment:** `hitool install anygrasp --env conda` (conda only: the CUDA extensions
 are compiled against the CUDA 12.1 toolkit and openblas that conda puts into the
@@ -174,11 +203,12 @@ step says what is missing. It takes a while (MinkowskiEngine alone is tens of mi
 
 The AnyGrasp library runs only with a license that the AnyGrasp authors issue for one
 machine, and the detection checkpoint comes with it. Getting them is a manual step that
-`install` cannot do for you; until both are in place `install anygrasp` exits with code 3
+`install` cannot do for you; until both are in place `install anygrasp` exits with code 1
 and prints these steps, and `hitool status anygrasp` lists them as not done:
 
 1. print the machine's feature ID with the command `install` shows
-   (`<env python> envs/anygrasp/gsnet_tool.py feature-id $HITOOL_HOME/weights/anygrasp`);
+   (`<env python> <env dir>/gsnet_tool.py feature-id $HITOOL_HOME/weights/anygrasp`, where
+   `<env dir>` is `hitool/families/anygrasp/env/` in the installed package);
 2. apply with it through the authors' [form](https://forms.gle/XVV3Eip8njTYJEBo6); they
    reply by email, usually within 5 working days;
 3. unzip the license into `$HITOOL_HOME/weights/anygrasp/license/` (`licenseCfg.json` and
@@ -204,8 +234,8 @@ between the fingers, rotation column x is the approach direction and y the closi
 direction. `height` and `depth` are the fixed Panda finger thickness (0.021 m) and centre
 to fingertip (0.0088 m); `width` is the predicted opening.
 
-**Inputs:** `depth`, `K`, `mask` + `object_id`, `workspace`, `max_results` as above (no
-`image` or `collision_detection`). With a mask, grasps are predicted in a box around the
+**Inputs:** `depth`, `K`, `mask` + `object_id`, `workspace`, `max_results`, `distortion`,
+`camera_pose`, `frame` as above (no `image` or `collision_detection`). With a mask, grasps are predicted in a box around the
 object and kept only if their contact point lies on it; this is the intended use. Without
 a mask the model sees the whole scene, and its scores are low and flat (many ties).
 
@@ -234,8 +264,9 @@ frame: `translation` is the centre of the gripper's swept volume, rotation x is 
 direction and y the closing direction. `width`, `height` and `depth` are the gripper's fixed
 sweep-volume opening, finger thickness and half length.
 
-**Inputs:** `depth`, `K`, `mask` + `object_id`, `workspace`, `collision_detection` and
-`max_results` as above, plus `up`: the world-up direction in the camera frame. The default
+**Inputs:** `depth`, `K`, `mask` + `object_id`, `workspace`, `collision_detection`,
+`max_results`, `distortion`, `camera_pose` and `frame` as above, plus `up`: the world-up
+direction in the camera frame (also with `camera_pose`). The default
 is `args.up`, which defaults to `[0, -1, 0]` (an upright camera); use `[0, 0, -1]` for a
 camera looking straight down. Give a mask: GraspGenX grasps one object, so without a mask
 every point in range counts as that object and there is no scene for the collision check.
@@ -275,7 +306,9 @@ it.
 
 **Outputs:** `depth` (saved float32 array `[height, width]`, metres along the camera z axis,
 0 where there is no depth, returned as a file path); `valid_mask` (saved bool array, same
-size); `K` and `intrinsics` (the intrinsics used, given or estimated) with `K_source`
+size); `confidence` (saved float32 per-pixel confidence, higher is better, only from a
+backend that gives one, which MoGe-2 does not); `K` and `intrinsics` (the intrinsics used,
+given or estimated) with `K_source`
 (`given` / `estimated`); `image_size`; `depth_units` (`metres`); `valid_depth_ratio`;
 `depth_stats` (`{min, median, max}` metres); `confidence_semantics` (`none` for MoGe-2,
 which gives no per-pixel confidence); `metadata`; `preview` (the colour-mapped depth with
@@ -330,19 +363,29 @@ grasp from [`detect_grasps`](#detect_grasps) to also get the gripper pose at eac
 The candidates are not ranked (the model has no success score); check them against the scene
 before acting.
 
-**Inputs:** either `object_points` and `region_points` (`(N, 3)` metres in the camera frame,
-as `.npy` paths or lists; at least 1024 points each, at most 200k and 500k), or `depth`
-(metres) with `K` and `object_mask` / `region_mask` (bool masks, or label images with
-`object_id` / `region_id`), not both; `grasp` (optional `{translation, rotation}` in the
-camera frame); `num_candidates` (default 5, 1 to 32); `image` (optional, needs `K`; for the
-annotated output).
+**Inputs:** either `object_points` and `region_points` (`(N, 3)` metres, as `.npy` paths
+or lists; at least 1024 points each, at most 200k and 500k), or `depth` (metres) with `K`
+and `object_mask` / `region_mask` (bool masks, or label images with `object_id` /
+`region_id`), not both; `grasp` (optional `{translation, rotation}`, for example a
+`detect_grasps` grasp from a call with the same `camera_pose`); `num_candidates` (default 5,
+1 to 32); `image` (optional, needs `K`; for the annotated output); `distortion`,
+`camera_pose`, `frame` as in the [geometry tools](#geometry). The clouds, `grasp` and the
+outputs are in the camera frame, or in `frame` when `camera_pose` is given.
 
 **Outputs:** `candidates` (`[{transform, rotation, translation, place_grasp}]`: `transform`
 is the 4x4 that maps the object's current points to the placed pose; `place_grasp` is
 present only when `grasp` was given and is the gripper pose at that placement); `count`;
 `object_points` and `region_points` (points used after filtering); `transforms` (saved
 float64 array `[count, 4, 4]`, returned as a file path); `annotated` (when `image` is given:
-each placed object projected onto the image in its own colour). Frame: camera.
+each placed object projected onto the image in its own colour).
+
+**Frames and distortion:** the depth is back-projected with the same code as
+[`back_project`](#back_project), so a distortion is undone, and the annotated image is
+drawn with the same distortion. The model works in the camera frame. With `camera_pose`
+(`P`, camera in `frame`), the clouds and `grasp` are given in `frame` and moved to the
+camera for the model; each `transform` `T` is a motion, so it comes back as `P T P^-1`
+(it moves points given in `frame`), and `place_grasp` as `P` times the camera-frame
+placed grasp. The result's `frames` say which frame was used.
 
 **Environment:** `hitool install anyplace` (Python 3.9, torch 1.13.1 with CUDA 11.7,
 torch-scatter and torch-cluster from PyG). It clones [ac-rad/anyplace](https://github.com/ac-rad/anyplace)
@@ -403,7 +446,8 @@ length); `max_results` (default 20); `timeout_s` (default 5).
 Three single-frame, stateless tools that convert between pixels and 3D points. They need
 no model: CPU and numpy only, no `python:` needed. Each worker runs one of them.
 
-**Camera conventions (all three):**
+**Camera conventions (all three, and [`detect_grasps`](#detect_grasps) and
+[`predict_placement`](#predict_placement)):**
 
 - Camera frame: the OpenCV optical frame, `x` right, `y` down, `z` forward, metres.
 - Pixels `[u, v]`: origin at the top-left corner, `u` right, `v` down, pixel centres at

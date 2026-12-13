@@ -22,9 +22,9 @@ it (`pytest.importorskip`).
 
 | Change | Add | Don't touch |
 |---|---|---|
-| New tool (a model behind a `family`) | `src/hitool/families/<family>.py` with a `ToolSpec`, `load()` and `run(**inputs)`; a commented entry in `examples/tools.yaml`; a row in the README and in `docs/tools.md` | The gateway and the worker |
+| New tool (a model behind a `family`) | `src/hitool/families/<family>/family_<family>.py` with a `ToolSpec`, `load()` and `run(**inputs)`; a commented entry in `examples/tools.yaml`; a row in the README and in `docs/tools.md` | The gateway and the worker |
 | New backend for an existing tool | A branch inside that family's `load()` / `run()`, selected by an arg (for example `detect_grasps(backend=...)`); a note in `docs/tools.md` | Other families |
-| New environment for a tool | An `envs/<env>/` directory with a `hitool-env.toml` manifest (pinned sources and weights, the tool `args`), a locked uv project and a conda `environment.yml`, so `hitool install <env>` builds it; document the weights and their license | Shared code |
+| New environment for a tool | A `src/hitool/families/<env>/env/` directory with a `hitool-env.toml` manifest (pinned sources and weights, the tool `args`), a locked uv project and a conda `environment.yml`, so `hitool install <env>` builds it; document the weights and their license | Shared code |
 | Core (`spec.py`, `result.py`, `protocol.py`, `config.py`, the gateway, the worker) | Open an issue first. Every tool depends on these | |
 
 [Add a tool](docs/add_a_tool.md) has the short version. In full:
@@ -34,7 +34,7 @@ it (`pytest.importorskip`).
   `run(**inputs) -> dict`. Inputs and outputs are numpy arrays and plain types.
 - Import heavy dependencies (torch, vendor SDKs) **inside** `load()`, never at module
   top level, so `import hitool` works without them and a missing environment gives a
-  clear error. Make the dependency an optional extra or an `envs/<tool>` uv project.
+  clear error. Make the dependency an optional extra or a uv project in `families/<family>/env/`.
 - The `spec` is the single source of truth: the MCP tool list, its input schema, its
   `outputSchema` and the read-only annotations are generated from it. Declare array
   dtypes, shapes and coordinate `frames`.

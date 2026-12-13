@@ -10,9 +10,9 @@ pytest.importorskip("PIL")
 from PIL import Image
 
 from hitool.families.base import get_family
-from hitool.families.sam3 import Sam3, postprocess
+from hitool.families.sam3.family_sam3 import Sam3, postprocess
 from hitool.images import is_png
-from hitool.serving.worker import WorkerServer
+from hitool.worker.server import WorkerServer
 
 W, H = 64, 48
 

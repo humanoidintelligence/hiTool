@@ -8,9 +8,13 @@ import pytest
 
 from hitool import geometry as geo
 from hitool.families.base import get_family
-from hitool.families.measure_mask import MeasureMask, drop_outliers, oriented_box
+from hitool.families.measure_mask.family_measure_mask import (
+    MeasureMask,
+    drop_outliers,
+    oriented_box,
+)
 from hitool.result import ErrorCode
-from hitool.serving.worker import WorkerServer
+from hitool.worker.server import WorkerServer
 
 W, H = 320, 240
 F = 300.0

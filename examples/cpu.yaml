@@ -1,0 +1,25 @@
+# CPU-only hiTool: the echo stand-in and the numpy planning and camera-geometry tools.
+# No GPU, model environment, weights or network needed.
+#
+#   hitool up --config examples/cpu.yaml                          # MCP over stdio
+#   hitool up --config examples/cpu.yaml --transport http         # http://127.0.0.1:8765/mcp
+#   python examples/call_tool.py                                  # call two tools over http
+
+tools:
+  - name: echo
+    family: echo
+  - name: plan_path
+    family: plan_path
+  - name: frontiers
+    family: frontiers
+  - name: back_project
+    family: back_project
+  - name: project_points
+    family: project_points
+  - name: measure_mask
+    family: measure_mask
+
+gateway:
+  transport: stdio
+  host: 127.0.0.1
+  port: 8765

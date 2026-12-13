@@ -11,10 +11,10 @@ Example::
       default: [echo]
     gateway:
       transport: stdio
-      output_dir: ./outputs
 
 Relative ``project`` and ``output_dir`` paths (and ``python`` paths that contain a
-``/``) are resolved against the directory of the YAML file.
+``/``) are resolved against the directory of the YAML file. ``output_dir`` defaults to
+``$HITOOL_HOME/outputs``.
 """
 
 from __future__ import annotations
@@ -87,14 +87,24 @@ class ToolConfig:
         }
 
 
+def default_output_dir() -> Path:
+    """``$HITOOL_HOME/outputs``: where results and logs go when ``output_dir`` is not set."""
+    from hitool.install import home_dir
+
+    return home_dir() / "outputs"
+
+
 @dataclass
 class GatewayConfig:
     host: str = "127.0.0.1"
     port: int = 8765
     transport: str = "stdio"
-    output_dir: str = "outputs"
+    #: Default: ``$HITOOL_HOME/outputs`` (``~/.cache/hitool/outputs``), see :func:`default_output_dir`.
+    output_dir: str = ""
 
     def __post_init__(self) -> None:
+        if not self.output_dir:
+            self.output_dir = str(default_output_dir())
         if self.transport not in TRANSPORTS:
             raise ConfigError(f"gateway: transport must be one of {TRANSPORTS}")
         if not isinstance(self.port, int) or not 0 <= self.port <= 65535:

@@ -3,11 +3,11 @@
 import numpy as np
 import pytest
 
-from hitool.families.back_project import BackProject
+from hitool.families.back_project.family_back_project import BackProject
 from hitool.families.base import get_family
-from hitool.families.project_points import ProjectPoints
+from hitool.families.project_points.family_project_points import ProjectPoints
 from hitool.result import ErrorCode
-from hitool.serving.worker import WorkerServer
+from hitool.worker.server import WorkerServer
 
 K = [[50.0, 0.0, 31.5], [0.0, 50.0, 23.5], [0.0, 0.0, 1.0]]
 LOOK_DOWN = [0.0, 0.0, 1.0, 1.0, 0.0, 0.0, 0.0]   # 1 m above the base origin, looking down

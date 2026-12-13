@@ -10,9 +10,9 @@ pytest.importorskip("PIL")
 from PIL import Image
 
 from hitool.families.base import get_family
-from hitool.families.detect import Detect, match_label, postprocess
+from hitool.families.detect.family_detect import Detect, match_label, postprocess
 from hitool.images import is_png
-from hitool.serving.worker import WorkerServer
+from hitool.worker.server import WorkerServer
 
 W, H = 64, 48
 

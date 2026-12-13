@@ -2,8 +2,8 @@ import numpy as np
 import pytest
 
 from hitool.families.base import get_family
-from hitool.families.frontiers import Frontiers
-from hitool.families.plan_path import PlanPath
+from hitool.families.frontiers.family_frontiers import Frontiers
+from hitool.families.plan_path.family_plan_path import PlanPath
 from hitool.result import ErrorCode
 
 F, O, U = 255, 0, 205  # pixel values: free, occupied, unknown

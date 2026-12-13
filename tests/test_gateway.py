@@ -11,12 +11,12 @@ pytest.importorskip("mcp")
 from mcp.client import Client
 
 from hitool.families.base import Family
-from hitool.families.echo import Echo
-from hitool.gateway.client import WorkerClient, WorkerError
-from hitool.gateway.server import Gateway, build_server
+from hitool.families.echo.family_echo import Echo
+from hitool.gateway import Gateway, build_server
 from hitool.result import ToolResult
-from hitool.serving.worker import WorkerServer
 from hitool.spec import ParamSpec, ToolSpec
+from hitool.worker.client import WorkerClient, WorkerError
+from hitool.worker.server import WorkerServer
 
 
 @pytest.fixture

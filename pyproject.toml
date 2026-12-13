@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "hitool"
-version = "0.0.2"
+version = "0.0.3"
 description = "A unified MCP tool layer for robot agents."
 readme = "README.md"
 requires-python = ">=3.9"
@@ -44,6 +44,11 @@ Repository = "https://github.com/humanoidintelligence/hiTool"
 
 [tool.setuptools.packages.find]
 where = ["src"]
+
+# Each family's env/ (install manifest, uv project + lock, conda environment.yml, build
+# helpers) ships with the package; `hitool install` reads it from there.
+[tool.setuptools.package-data]
+"hitool.families" = ["*/env/*", "*/env/**/*"]
 
 [tool.ruff]
 line-length = 100

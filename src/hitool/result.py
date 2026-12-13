@@ -58,7 +58,7 @@ class ToolResult:
         return cls(ok=False, code=ErrorCode(code), message=message)
 
     def to_dict(self) -> dict[str, Any]:
-        """Wire form (arrays stay ndarrays; :func:`hitool.protocol.pack` encodes them)."""
+        """Wire form (arrays stay ndarrays; :func:`hitool.worker.protocol.pack` encodes them)."""
         return {
             "ok": self.ok,
             "code": self.code.value,

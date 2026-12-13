@@ -3,9 +3,9 @@
 import numpy as np
 import pytest
 
-from hitool.families.anygrasp import AnyGrasp
+from hitool.families.anygrasp.family_anygrasp import AnyGrasp
 from hitool.families.base import get_family
-from hitool.families.graspgenx import (
+from hitool.families.graspgenx.family_graspgenx import (
     GRIPPERS,
     MIN_OBJECT_POINTS,
     GraspGenX,

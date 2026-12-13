@@ -2,7 +2,9 @@
 
 **English** | [简体中文](./add_a_tool.zh-CN.md)
 
-A tool is one file under [`src/hitool/families/`](../src/hitool/families/): a `Family`
+A tool is one folder under [`src/hitool/families/`](../src/hitool/families/), for example
+`families/my_model/family_my_tool.py` (a model that needs its own environment also gets an
+`env/` folder next to it, see [Tools](tools.md)). The file holds a `Family`
 subclass with a `spec` (name, category, input and output schema), `load()` and
 `run(**inputs)`, registered by name. Heavy dependencies go inside `load()`, so `hitool`
 imports without them and a missing environment gives a clear error. Add the tool to

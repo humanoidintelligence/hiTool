@@ -1,8 +1,8 @@
 """Occupancy grids in ROS ``map_server`` format, and grid A*.
 
-A grid is a ``.yaml`` file plus the ``.pgm`` image it names (trinary mode). hiMap writes
-these files and hiTool reads them, so the format constants below are the one place to
-change if the two sides agree on different numbers. Only numpy is needed: the PGM is
+A grid is a ``.yaml`` file plus the ``.pgm`` image it names (trinary mode). The mapping
+stack writes these files and hiTool reads them, so the format constants below are the one
+place to change if the two sides agree on different numbers. Only numpy is needed: the PGM is
 parsed here (binary ``P5`` and text ``P2``).
 
 Conventions:
@@ -25,7 +25,7 @@ from typing import Any, Callable
 
 import numpy as np
 
-# --- format constants (agreed with hiMap; change here only) ---------------------------------
+# --- format constants (agreed with the mapping stack; change here only) ---------------------
 #: Pixel value of an unknown cell in the trinary PGM.
 UNKNOWN_VALUE = 205
 #: ``p = (255 - pixel) / 255``; ``p > OCCUPIED_THRESH`` is occupied.
@@ -287,6 +287,26 @@ def read_pgm(path: str | Path) -> np.ndarray:
     if maxval != 255:
         body = np.rint(body * 255.0 / maxval).astype(np.int64)
     return body.astype(np.uint8).reshape(height, width)
+
+
+# --- tool input --------------------------------------------------------------------------
+
+
+def listify(value: Any) -> Any:
+    """Accept a numpy array (the worker may hand one over) as well as a list."""
+    tolist = getattr(value, "tolist", None)
+    return tolist() if callable(tolist) else value
+
+
+def check_point(name: str, value: Any) -> tuple[float, float]:
+    """A map-frame ``[x, y]`` in metres as two floats; raises ``ValueError`` otherwise."""
+    ok = isinstance(value, (list, tuple)) and len(value) == 2 and all(
+        isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v)
+        for v in value
+    )
+    if not ok:
+        raise ValueError(f"{name} must be [x, y] in metres, got {value!r}")
+    return float(value[0]), float(value[1])
 
 
 # --- search --------------------------------------------------------------------------------

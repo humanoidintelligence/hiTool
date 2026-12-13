@@ -18,7 +18,7 @@ def write_config(tmp_path):
 @pytest.fixture
 def fake_gateway(monkeypatch):
     pytest.importorskip("mcp")
-    from hitool.gateway import server
+    from hitool import gateway as server
 
     seen = {}
 

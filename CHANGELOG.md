@@ -5,6 +5,97 @@ User-facing changes in each hiTool release, newest first. The format follows
 release may change the API incompatibly; such changes are listed under
 "Removed" or "Changed" and marked **breaking**.
 
+## [0.0.3] - 2026-12-13
+
+`hitool setup`, model environments that ship in the package, and a new source layout.
+
+### Added
+
+- **`hitool setup`.** One command for what some tools need: tool or environment names, or
+  `--config tools.yaml [--profile NAME]` for the GPU tools of a profile (CPU tools are
+  listed as built in). It checks this computer (NVIDIA GPUs, the CUDA version the driver
+  supports, `uv` / `conda` / `git`, free disk under `$HITOOL_HOME`, a Hugging Face token
+  for gated weights, system prerequisites), then installs each environment as
+  `hitool install` does, choosing uv or conda per environment (`--env auto`). `--check`
+  only checks, without changes or network; `--dry-run` lists every step with licenses and
+  notices; `--json` prints one JSON object for an agent, in the schema 1 that the setup
+  commands of the hi* repositories share (`tool`, `schema`, `mode`, `ready`, `targets`,
+  items with `kind`, `name`, `required`, `status`; see Getting started). It asks before
+  installing; `--yes` does not ask, and without a terminal it only checks unless `--yes`
+  is given. Nothing is run with sudo: a missing system package, a license to request or
+  gated weights without a token is printed with what to do, and that environment is
+  skipped. Exit codes as `install`.
+- **Manifest keys `cuda` and `[[system]]`.** `cuda` is the CUDA version of an
+  environment's torch wheels, compared with the driver by `setup`; every GPU environment
+  sets it. `[[system]]` steps are host prerequisites checked before anything is built;
+  `anygrasp` declares gcc 12 or older.
+- **Examples.** `examples/cpu.yaml` (only the CPU tools; runs without a GPU or model
+  environment), `examples/call_tool.py` (an MCP client that lists the tools of a running
+  gateway and calls `echo` and `back_project`) and `examples/README.md`. CI starts the CPU
+  example over HTTP and runs `call_tool.py` against it.
+- **Documentation site.** `docs/` builds with Jekyll (Just the Docs) and is published to
+  GitHub Pages by `.github/workflows/docs.yml`, in English and Chinese.
+
+### Changed
+
+- **`detect_grasps` and `predict_placement` take `distortion`, `camera_pose` and `frame`**,
+  like the geometry tools. The depth is back-projected with `hitool.geometry` (the code
+  `back_project` uses), so a lens distortion, given as `distortion` or as `model`/`coeffs`
+  in a `K` object, is undone; before, it was ignored. Without a distortion the cloud is the
+  same, bit for bit. With `camera_pose`, grasps, placement candidates, `place_grasp`,
+  `workspace`, the input clouds and `grasp` are in `frame` (default `base`), and the
+  result's `frames` say so. Without it everything is in the camera frame as before.
+- The static `frames` of these tools (`ToolSpec.frames`) no longer list `grasps`,
+  `grasp_array`, `candidates` and the other outputs whose frame depends on `camera_pose`;
+  read the frame from the result's `frames`, which every call fills in.
+- **Exit codes of `install`, `fetch` and `status` (breaking).** 0 ready, 1 something
+  required is missing or a step failed, 2 a bad argument (an unknown tool or environment,
+  an `--env` the environment does not support, a bad config). Exit code 3 is gone: an
+  install with only a manual step left (the AnyGrasp license) now exits 1, and a bad
+  argument exits 2 instead of 1. The codes are those of the other hi* repositories.
+- `hitool install` checks `[[system]]` steps first and exits 1 with their instructions
+  when one is unmet (`anygrasp` without gcc 12 or older used to fail while compiling).
+  `hitool status` lists them.
+- **Model environments ship in the package; uv environments live under `$HITOOL_HOME`
+  (breaking).** The manifests moved from the top-level `envs/<env>/` of the checkout to
+  `hitool/families/<env>/env/`, next to the family code. `hitool install` builds a uv
+  environment into `$HITOOL_HOME/venvs/<env>` (was `envs/<env>/.venv`) and prints
+  `python: <that venv>/bin/python` for it, like conda (was `project: …/envs/<env>`). A
+  `tools.yaml` with `project: …/envs/<env>` no longer finds its environment: run
+  `hitool install <env>` again and paste the printed entries. `project:` itself still works.
+  The sources and weights under `$HITOOL_HOME` stay where they were and are reused; only the
+  uv environment is built again (an old `envs/<env>/.venv` can be deleted). Building an
+  environment still needs a source checkout until hitool is on PyPI; without one `install`
+  says so.
+- **`gateway.output_dir` defaults to `$HITOOL_HOME/outputs`** (was `outputs` next to
+  `tools.yaml`), so running an example no longer writes into `examples/`.
+- **Modules moved (breaking for direct imports).** Each family is a folder:
+  `hitool.families.<model>.family_<name>` (for example `hitool.families.sam3.family_sam3_points`).
+  The internal channel between the gateway and the workers is `hitool.worker`
+  (`hitool.worker.server`, was `hitool.serving.worker`; `hitool.worker.client`, was
+  `hitool.gateway.client`; `hitool.worker.protocol`, was `hitool.protocol`), and the gateway
+  is the module `hitool.gateway` (was `hitool.gateway.server`). `family:` names in
+  `tools.yaml`, the CLI, `hitool.families.base`, `hitool.spec` and `hitool.result` are
+  unchanged.
+- **Documentation reorganised.** The README is shorter: configuration and model
+  environments moved to `docs/getting_started.md`, the design and the repository tree to
+  `docs/architecture.md`, adding a tool to `docs/add_a_tool.md`, and running the pieces by
+  hand to `docs/mcp.md`. The README has a "Unified interface" table and a gallery tile
+  linking to every tool.
+- CI: Python 3.9 runs on ubuntu-24.04 and installs the `dev` extra without `mcp` (mcp 2.x
+  needs 3.10; the gateway tests skip on 3.9).
+
+### Known limitations
+
+- `hitool setup` is covered by tests and by `--check` runs on one machine; a full install
+  through it, its interactive prompt and a machine with gcc 13 or newer have not been run
+  yet. `hitool install` does the same installs and has been run for every environment.
+- `hitool install` and `setup` still need a source checkout to build an environment, until
+  hitool is on PyPI.
+- AnyGrasp's license is issued per machine by its authors and is a manual step; its
+  environment builds with conda only.
+- The CUDA torch wheels in the environments are Linux x86_64 only.
+
 ## [0.0.2] - 2026-12-09
 
 Automatic installation of the model environments.
@@ -125,5 +216,6 @@ and geometry tools.
 - Resources are kept in memory, so their URIs stop working when the gateway restarts.
 - Check each tool's license in [Tools](docs/tools.md) before any commercial use.
 
+[0.0.3]: https://github.com/humanoidintelligence/hiTool/releases/tag/v0.0.3
 [0.0.2]: https://github.com/humanoidintelligence/hiTool/releases/tag/v0.0.2
 [0.0.1]: https://github.com/humanoidintelligence/hiTool/releases/tag/v0.0.1

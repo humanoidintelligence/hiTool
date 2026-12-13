@@ -20,21 +20,21 @@ _REGISTRY: dict[str, type[Family]] = {}
 
 #: Built-in families, imported on first lookup so a heavy family costs nothing until used.
 _BUILTIN_MODULES: dict[str, str] = {
-    "echo": "hitool.families.echo",
-    "plan_path": "hitool.families.plan_path",
-    "frontiers": "hitool.families.frontiers",
-    "detect": "hitool.families.detect",
-    "sam3": "hitool.families.sam3",
-    "sam3_points": "hitool.families.sam3_points",
-    "anygrasp": "hitool.families.anygrasp",
-    "contact_graspnet": "hitool.families.contact_graspnet",
-    "moge": "hitool.families.moge",
-    "molmopoint": "hitool.families.molmopoint",
-    "anyplace": "hitool.families.anyplace",
-    "graspgenx": "hitool.families.graspgenx",
-    "back_project": "hitool.families.back_project",
-    "project_points": "hitool.families.project_points",
-    "measure_mask": "hitool.families.measure_mask",
+    "echo": "hitool.families.echo.family_echo",
+    "plan_path": "hitool.families.plan_path.family_plan_path",
+    "frontiers": "hitool.families.frontiers.family_frontiers",
+    "detect": "hitool.families.detect.family_detect",
+    "sam3": "hitool.families.sam3.family_sam3",
+    "sam3_points": "hitool.families.sam3.family_sam3_points",
+    "anygrasp": "hitool.families.anygrasp.family_anygrasp",
+    "contact_graspnet": "hitool.families.contact_graspnet.family_contact_graspnet",
+    "moge": "hitool.families.moge.family_moge",
+    "molmopoint": "hitool.families.molmopoint.family_molmopoint",
+    "anyplace": "hitool.families.anyplace.family_anyplace",
+    "graspgenx": "hitool.families.graspgenx.family_graspgenx",
+    "back_project": "hitool.families.back_project.family_back_project",
+    "project_points": "hitool.families.project_points.family_project_points",
+    "measure_mask": "hitool.families.measure_mask.family_measure_mask",
 }
 
 
