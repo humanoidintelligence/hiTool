@@ -28,8 +28,8 @@ hiTool 自带的工具，按类别列出。每个都是只读查询：它返回�
 ## 安装
 
 每个 GPU 工具在自己的环境里运行。`hitool install <env>` 按包里自带的清单
-`hitool/families/<env>/env/hitool-env.toml` 搭好它。hitool 上 PyPI 之前，这要用源码仓库
-（`pip install -e '.[install]'`），因为环境里的 hiTool 取自源码仓库：
+`hitool/families/<env>/env/hitool-env.toml` 搭好它。0.0.4 里这要用源码仓库
+（`pip install -e '.[install]'`），不能用 `pip install hitool`，因为环境里的 hiTool 取自源码仓库：
 
 1. 把环境需要的上游源码按固定的 commit 克隆到 `$HITOOL_HOME/src/<name>/`；
 2. 把权重按固定的 revision 下载到 `$HITOOL_HOME/weights/<name>/`（`--no-weights` 跳过；

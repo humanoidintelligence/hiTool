@@ -10,7 +10,7 @@ can call it without a confirmation prompt.
 ## Install
 
 ```bash
-pip install -e '.[gateway]'      # the gateway extra: mcp, uvicorn
+pip install 'hitool[gateway]'    # the gateway extra: mcp, uvicorn
 hitool list --config examples/tools.yaml     # check the tools and profiles first
 ```
 
@@ -104,6 +104,6 @@ machine) or a small inline list. `K` accepts a 3x3 matrix or an intrinsics objec
 - **A tool is missing from the list.** It is not in the profile that started. Check
   `hitool list --config ...` and the profile you ran (`--profile`), or start it alone with
   `--tool`.
-- **`mcp` extra not found.** Install the gateway extra: `pip install -e '.[gateway]'`.
+- **`mcp` extra not found.** Install the gateway extra: `pip install 'hitool[gateway]'` (`pip install -e '.[gateway]'` in a source checkout).
 - **A GPU tool fails to load.** Its environment or weights are missing. The CPU tools and
   `echo` do not need either, so test the chain with them first.

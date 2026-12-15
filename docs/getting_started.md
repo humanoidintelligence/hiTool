@@ -68,8 +68,9 @@ and `detect_grasps`, and the agent sees only those tools. Without `--profile`,
 
 Each GPU tool runs in its own environment with pinned dependencies and weights.
 `hitool install` builds one from the manifest that ships in the package,
-`hitool/families/<env>/env/`. Until hitool is on PyPI it runs from a source checkout
-installed with `pip install -e`. It needs [uv](https://docs.astral.sh/uv/) (the
+`hitool/families/<env>/env/`. In 0.0.4 it runs only from a source checkout installed with
+`pip install -e`, because the environment takes hiTool itself from it (`pip install hitool`
+runs the CPU tools and the gateway). It needs [uv](https://docs.astral.sh/uv/) (the
 default) or conda, and git.
 
 The quickest way is `hitool setup`, one command for a profile of your `tools.yaml`:

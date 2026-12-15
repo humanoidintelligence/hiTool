@@ -26,10 +26,15 @@ mask 里的物体）用纯 numpy 把两者接起来。hiTool 只读，从不移�
 只报告哪些已就绪、缺什么。
 
 ```bash
+pip install 'hitool[gateway]'         # CPU 工具和 gateway（mcp、uvicorn）
+
+# GPU 工具：0.0.4 的 `hitool setup` 要用源码仓库搭环境
 git clone https://github.com/humanoidintelligence/hiTool.git && cd hiTool
-pip install -e '.[gateway,install]'   # gateway：mcp、uvicorn；install：供 `hitool setup` 用
+pip install -e '.[gateway,install]'   # install：供 `hitool setup` 用
 hitool setup segment --check          # 可选：去掉 --check 即安装
 ```
+
+下面的例子用仓库里的 [examples/tools.yaml](../examples/tools.yaml)；只用 `pip install` 装的话，把它下载下来或自己写一个。
 
 ## 快速开始
 

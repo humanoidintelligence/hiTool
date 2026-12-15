@@ -6,7 +6,7 @@
 
 [OpenMOSS](https://openmoss.ai) / [上海创智学院](https://www.sii.edu.cn/) / [复旦大学](https://www.fudan.edu.cn/)
 
-[English](./README.md) | **简体中文** · **文档：** [快速上手](docs/getting_started.zh-CN.md) · [工具](docs/tools.zh-CN.md) · [架构](docs/architecture.zh-CN.md) · [API 参考](docs/api.zh-CN.md) · [MCP](docs/mcp.zh-CN.md) · [更新日志](CHANGELOG.zh-CN.md) · [贡献指南](CONTRIBUTING.md)
+[English](./README.md) | **简体中文** · **文档：** [快速上手](docs/getting_started.zh-CN.md) · [工具](docs/tools.zh-CN.md) · [架构](docs/architecture.zh-CN.md) · [API 参考](docs/api.zh-CN.md) · [MCP](docs/mcp.zh-CN.md) · [更新日志](CHANGELOG.zh-CN.md) · [PyPI](https://pypi.org/project/hitool/) · [贡献指南](CONTRIBUTING.md)
 
 **配套项目：** [hiRobot](https://github.com/humanoidintelligence/hiRobot) · [hiWBC](https://github.com/humanoidintelligence/hiWBC) · [hiVLA](https://github.com/humanoidintelligence/hiVLA) · [hiAgent](https://github.com/humanoidintelligence/hiAgent)
 
@@ -156,10 +156,15 @@ hiTool/
 `--check` 只报告哪些已就绪、缺什么（见[快速上手](docs/getting_started.zh-CN.md)）：
 
 ```bash
+pip install 'hitool[gateway]'         # CPU 工具和 gateway（mcp、uvicorn）
+
+# GPU 工具：0.0.4 的 `hitool setup` 要用源码仓库搭环境
 git clone https://github.com/humanoidintelligence/hiTool.git && cd hiTool
-pip install -e '.[gateway,install]'   # gateway：mcp、uvicorn；install：供 `hitool setup` 用
+pip install -e '.[gateway,install]'   # install：供 `hitool setup` 用
 hitool setup segment --check          # 可选：去掉 --check 即安装
 ```
+
+下面的例子用仓库里的 [examples/tools.yaml](examples/tools.yaml)；只用 `pip install` 装的话，把它下载下来或自己写一个。
 
 **启动 gateway。** `hitool up` 启动 [examples/tools.yaml](examples/tools.yaml) 的 `default`
 profile（即 CPU 工具）：

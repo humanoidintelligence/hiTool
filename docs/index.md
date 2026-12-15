@@ -30,10 +30,16 @@ paste into the config. It asks before installing (`--yes` does not ask), and `--
 only reports what is ready and what is missing.
 
 ```bash
+pip install 'hitool[gateway]'         # the CPU tools and the gateway (mcp, uvicorn)
+
+# GPU tools: in 0.0.4 `hitool setup` builds environments from a source checkout
 git clone https://github.com/humanoidintelligence/hiTool.git && cd hiTool
-pip install -e '.[gateway,install]'   # gateway: mcp, uvicorn; install: for `hitool setup`
+pip install -e '.[gateway,install]'   # install: for `hitool setup`
 hitool setup segment --check          # optional: then without --check to install it
 ```
+
+The examples below use [examples/tools.yaml](../examples/tools.yaml) from the repo; with a
+plain `pip install`, download it or write your own.
 
 ## Quick start
 

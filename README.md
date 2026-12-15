@@ -6,7 +6,7 @@
 
 [OpenMOSS Group](https://openmoss.ai) / [Shanghai Innovation Institute](https://www.sii.edu.cn/) / [Fudan University](https://www.fudan.edu.cn/en/)
 
-**English** | [简体中文](./README.zh-CN.md) · **Docs:** [Getting started](docs/getting_started.md) · [Tools](docs/tools.md) · [Architecture](docs/architecture.md) · [API reference](docs/api.md) · [MCP](docs/mcp.md) · [Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md)
+**English** | [简体中文](./README.zh-CN.md) · **Docs:** [Getting started](docs/getting_started.md) · [Tools](docs/tools.md) · [Architecture](docs/architecture.md) · [API reference](docs/api.md) · [MCP](docs/mcp.md) · [Changelog](CHANGELOG.md) · [PyPI](https://pypi.org/project/hitool/) · [Contributing](CONTRIBUTING.md)
 
 **Companions:** [hiRobot](https://github.com/humanoidintelligence/hiRobot) · [hiWBC](https://github.com/humanoidintelligence/hiWBC) · [hiVLA](https://github.com/humanoidintelligence/hiVLA) · [hiAgent](https://github.com/humanoidintelligence/hiAgent)
 
@@ -167,10 +167,16 @@ and `--check` only reports what is ready and what is missing (see
 [Getting started](docs/getting_started.md)):
 
 ```bash
+pip install 'hitool[gateway]'         # the CPU tools and the gateway (mcp, uvicorn)
+
+# GPU tools: in 0.0.4 `hitool setup` builds environments from a source checkout
 git clone https://github.com/humanoidintelligence/hiTool.git && cd hiTool
-pip install -e '.[gateway,install]'   # gateway: mcp, uvicorn; install: for `hitool setup`
+pip install -e '.[gateway,install]'   # install: for `hitool setup`
 hitool setup segment --check          # optional: then without --check to install it
 ```
+
+The examples below use [examples/tools.yaml](examples/tools.yaml) from the repo; with a
+plain `pip install`, download it or write your own.
 
 **Run the gateway.** `hitool up` starts the `default` profile (the CPU tools) of
 [examples/tools.yaml](examples/tools.yaml):

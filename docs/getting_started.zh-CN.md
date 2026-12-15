@@ -65,8 +65,8 @@ profile 是 `tools:` 里若干工具的一个命名列表，`hitool up` 把它�
 ## 安装模型环境
 
 每个 GPU 工具在自己的环境里运行，依赖和权重都固定版本。`hitool install` 按包里自带的
-清单 `hitool/families/<env>/env/` 搭好一个环境。hitool 上 PyPI 之前，它要在用
-`pip install -e` 装好的源码仓库里运行。它需要
+清单 `hitool/families/<env>/env/` 搭好一个环境。0.0.4 里它只能在用
+`pip install -e` 装好的源码仓库里运行，因为环境里的 hiTool 取自源码仓库（`pip install hitool` 可以跑 CPU 工具和 gateway）。它需要
 [uv](https://docs.astral.sh/uv/)（默认）或 conda，以及 git。
 
 最省事的是 `hitool setup`，一条命令装好 `tools.yaml` 里一个 profile 要的东西：

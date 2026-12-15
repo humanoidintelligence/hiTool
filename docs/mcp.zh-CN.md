@@ -9,7 +9,7 @@ hiTool 把它的工具作为 [MCP](https://modelcontextprotocol.io) server 提�
 ## 安装
 
 ```bash
-pip install -e '.[gateway]'      # gateway 这个 extra：mcp、uvicorn
+pip install 'hitool[gateway]'    # gateway 这个 extra：mcp、uvicorn
 hitool list --config examples/tools.yaml     # 先看看有哪些工具和 profile
 ```
 
@@ -92,5 +92,5 @@ claude mcp add --transport http plan_path http://127.0.0.1:8766/mcp
   的 worker 会在启动时失败，早于 gateway 开端口。
 - **工具列表里缺某个工具。** 它不在启动的那个 profile 里。检查 `hitool list --config ...` 和你跑
   的 profile（`--profile`），或用 `--tool` 单独启动它。
-- **找不到 `mcp` extra。** 安装 gateway extra：`pip install -e '.[gateway]'`。
+- **找不到 `mcp` extra。** 安装 gateway extra：`pip install 'hitool[gateway]'`（源码仓库里用 `pip install -e '.[gateway]'`）。
 - **GPU 工具加载失败。** 它的环境或权重缺失。CPU 工具和 `echo` 都不需要，先用它们测通链路。

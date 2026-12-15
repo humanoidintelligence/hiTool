@@ -30,9 +30,9 @@ Designed but not in 0.0.4: collision-aware trajectory planning (cuRobo-style).
 ## Install
 
 The GPU tools each run in their own environment. `hitool install <env>` builds it from the
-manifest `hitool/families/<env>/env/hitool-env.toml` that ships in the package. Until
-hitool is on PyPI this needs a source checkout (`pip install -e '.[install]'`), because the
-environment takes hiTool itself from it:
+manifest `hitool/families/<env>/env/hitool-env.toml` that ships in the package. In
+0.0.4 this needs a source checkout (`pip install -e '.[install]'`), not `pip install hitool`,
+because the environment takes hiTool itself from it:
 
 1. clones the upstream sources the environment needs, at a pinned commit, into
    `$HITOOL_HOME/src/<name>/`;
