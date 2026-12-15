@@ -1,0 +1,48 @@
+# Build hiTool from a release tag and upload it to PyPI (https://pypi.org/project/hitool/).
+# A published GitHub Release uploads its tag; workflow_dispatch builds any tag and uploads only
+# with upload=true. Credentials: PyPI Trusted Publishing (publisher: this repo, publish.yml,
+# environment pypi), so there is no token anywhere.
+name: publish
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag: {description: "Tag to build, e.g. v0.0.4", required: true}
+      upload: {description: "Upload to PyPI", type: boolean, default: false}
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: {ref: "${{ github.event.release.tag_name || inputs.tag }}"}
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.11"}
+      - run: python -m pip install build twine
+      - run: python -m build
+      - run: python -m twine check --strict dist/*
+      - name: tag matches version
+        run: |
+          TAG="${{ github.event.release.tag_name || inputs.tag }}"
+          ls dist | grep -q -- "-${TAG#v}[-.]" || { echo "dist does not match $TAG"; ls dist; exit 1; }
+      - name: model environment manifests are in the wheel
+        # 0.0.3 shipped without them (.gitignore's env/ rule); hitool install needs them.
+        run: |
+          n=$(python -m zipfile -l dist/*.whl | grep -c 'env/hitool-env.toml')
+          [ "$n" -gt 0 ] || { echo "no families/*/env/hitool-env.toml in the wheel"; exit 1; }
+          echo "$n environment manifests"
+      - uses: actions/upload-artifact@v4
+        with: {name: dist, path: dist/}
+  publish:
+    needs: build
+    if: github.event_name == 'release' || inputs.upload
+    runs-on: ubuntu-latest
+    environment: pypi
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with: {name: dist, path: dist/}
+      - uses: pypa/gh-action-pypi-publish@release/v1
